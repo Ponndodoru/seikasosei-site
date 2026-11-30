@@ -1,0 +1,2882 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c5daa">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>a.btn{color:inherit;text-decoration:none}</style>
+<style>@media (max-width: 900px){.brand-name{display:none}}</style>
+</head>
+<body>
+<title>SEN 図面ビューア</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a drafting table. The sheet fills the stage edge to edge; the controls live in a
+   title-block panel (right column on wide screens, a bottom sheet on phones). */
+:root {
+  --bg: #e3e7ed;          /* app chrome, cool drafting-film grey */
+  --panel: #f5f6f8;
+  --stage: #d3d9e1;       /* table under the sheet */
+  --ink: #17202b;
+  --muted: #536072;
+  --rule: #c3cbd6;
+  --accent: #1c5daa;      /* blueprint blue */
+  --accent-ink: #ffffff;
+  --accent-soft: #dbe7f6;
+  --danger: #b3261e;
+  --font-ui: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif;
+  --font-num: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --panel: #1a1f27; --stage: #0c0f13; --ink: #e3e8ef; --muted: #96a2b3;
+    --rule: #303844; --accent: #78aaf3; --accent-ink: #0b1320; --accent-soft: #1f3048; --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --panel: #1a1f27; --stage: #0c0f13; --ink: #e3e8ef; --muted: #96a2b3;
+  --rule: #303844; --accent: #78aaf3; --accent-ink: #0b1320; --accent-soft: #1f3048; --danger: #ff8a80;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+[data-embed] .brand { display: none; }              /* inside the converter app, which has its own header */
+[data-embed] #recBtn, [data-embed] #cmpBtn, [data-embed] #measBtn, [data-embed] #recSec { display: none !important; }   /* the converter only previews */
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px;
+  overflow: hidden; -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+button, input, label.btn { font: inherit; color: inherit; }
+button:focus-visible, label.btn:focus-within, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+@media (min-width: 860px) {
+  .app { grid-template-rows: auto 1fr; grid-template-columns: 1fr 320px; }
+  .bar { grid-column: 1 / -1; }
+}
+
+/* top bar */
+.bar {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--rule); min-width: 0;
+}
+.brand { display: flex; align-items: baseline; gap: 8px; flex: none; }
+.mark {
+  font-family: var(--font-num); font-weight: 500; font-size: 13px; letter-spacing: .08em;
+  border: 1.5px solid var(--ink); padding: 1px 5px; border-radius: 3px;
+}
+.brand-name { font-weight: 700; font-size: 15px; }
+.file { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.file-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.filesw { display: flex; align-items: center; min-width: 0; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
+.filesw button { flex: none; width: 34px; height: 34px; border: 0; background: transparent; cursor: pointer; color: var(--ink); }
+.filesw button:disabled { opacity: .35; cursor: default; }
+.filesw select { min-width: 0; max-width: min(46vw, 420px); height: 34px; border: 0; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule);
+  background: transparent; color: var(--ink); font: inherit; font-weight: 700; padding: 0 8px; text-overflow: ellipsis; }
+.filesw ~ .file-name, .file:has(.filesw:not([hidden])) .file-name { display: none; }
+.badge {
+  flex: none; font-size: 11px; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700;
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+  border: 1px solid var(--rule); background: var(--panel); border-radius: var(--radius);
+  padding: 8px 14px; font-weight: 700; white-space: nowrap; user-select: none;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (max-width: 520px) { .brand-name { display: none; } .bar { gap: 10px; } }
+
+/* stage */
+.stage { position: relative; overflow: hidden; background: var(--stage); min-height: 0; touch-action: none; }
+#cv { position: absolute; left: 0; top: 0; transform-origin: 0 0; touch-action: none; }
+.hud {
+  position: absolute; display: flex; gap: 6px; align-items: center; pointer-events: none;
+}
+.hud > * { pointer-events: auto; }
+.zoomctl { right: 12px; bottom: 12px; flex-direction: column; }
+.zoomctl button {
+  width: 44px; height: 44px; border-radius: var(--radius); border: 1px solid var(--rule);
+  background: var(--panel); font-size: 20px; cursor: pointer; display: grid; place-items: center;
+}
+.zoomctl button.fit { font-size: 12px; font-weight: 700; }
+.scale { left: 12px; bottom: 12px; flex-direction: column; align-items: flex-start; gap: 4px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent); padding: 6px 8px; border-radius: var(--radius);
+  border: 1px solid var(--rule); font-family: var(--font-num); font-size: 11px; font-variant-numeric: tabular-nums; }
+.sb { height: 6px; border: 1.5px solid var(--ink); border-top: 0; }
+.toast {
+  left: 50%; top: 12px; transform: translateX(-50%); max-width: calc(100% - 32px);
+  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius);
+  padding: 8px 12px; font-size: 13px; color: var(--ink); text-align: center;
+}
+.toast.err { border-color: var(--danger); color: var(--danger); }
+.stage:has(#recTools:not([hidden])) .toast { top: auto; bottom: 64px; }
+.pager { left: 50%; bottom: 12px; transform: translateX(-50%); gap: 0;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.pager button { width: 44px; height: 40px; border: 0; background: transparent; font-size: 16px; cursor: pointer; }
+.pager button:disabled { opacity: .35; cursor: default; }
+.pager select { height: 40px; border: 0; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule);
+  background: transparent; padding: 0 10px; font: inherit; font-family: var(--font-num); font-variant-numeric: tabular-nums;
+  color: var(--ink); max-width: 46vw; text-overflow: ellipsis; }
+@media (max-width: 520px) { .pager { bottom: 64px; } }
+.overlay {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--stage) 70%, transparent);
+}
+.card {
+  width: min(360px, 100%); background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 10px; padding: 18px; display: grid; gap: 12px;
+}
+.card h2 { margin: 0; font-size: 16px; }
+.card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.card input {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--bg); font-family: var(--font-num);
+}
+.card .err { color: var(--danger); font-size: 13px; }
+.drop { border: 2px dashed var(--accent); font-weight: 700; color: var(--accent); font-size: 16px; }
+
+/* panel: the title block */
+.panel {
+  background: var(--panel); border-top: 1px solid var(--rule); padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  display: grid; gap: 14px; align-content: start; min-height: 0; overflow-y: auto;
+}
+@media (min-width: 860px) { .panel { border-top: 0; border-left: 1px solid var(--rule); padding: 16px; } }
+@media (max-width: 859px) { .panel { max-height: 52vh; } }
+.sec { display: grid; gap: 8px; min-width: 0; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.label { font-size: 11px; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.swatchrow { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.swatchrow input[type="range"] { height: 28px; flex: 1; min-width: 0; }
+.swatchrow span { flex: none; white-space: nowrap; }
+.ramp { flex: 1; height: 8px; border-radius: 4px; border: 1px solid var(--rule);
+  background: linear-gradient(90deg, rgb(217,217,217), rgb(26,26,26)); }
+.more { justify-self: start; border: 0; background: none; color: var(--accent); font-weight: 700; padding: 2px 0; cursor: pointer; }
+@media (min-width: 860px) { .more { display: none; } .detail[hidden] { display: grid !important; } }
+@media (max-width: 859px) { .hint .long { display: none; } }
+.detail { display: grid; gap: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
+  border: 1px solid var(--rule); background: var(--bg); cursor: pointer; font-size: 13px;
+}
+.chip i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--muted); flex: none; }
+.chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.tb { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+.tb th, .tb td { border: 1px solid var(--rule); padding: 6px 8px; text-align: left; vertical-align: top; }
+.tb th { width: 34%; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.tb td { font-family: var(--font-num); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tb td.jp { font-family: var(--font-ui); }
+.tb tr.key td { font-weight: 500; color: var(--accent); }
+.note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.hint { margin: 0; font-size: 12.5px; line-height: 1.6; background: var(--accent-soft); color: var(--ink);
+  padding: 8px 10px; border-radius: var(--radius); }
+/* version comparison */
+.cmpbar { left: 50%; top: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); flex-direction: column; align-items: stretch; gap: 6px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px; z-index: 3; box-shadow: 0 6px 20px rgb(0 0 0 / .15); }
+.cmp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cmp-title { font-size: 12.5px; color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-title b { color: var(--ink); }
+.cmp-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink);
+  border-radius: 999px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.cmp-chip i { width: 14px; height: 4px; border-radius: 2px; }
+.cmp-chip.add i { background: #e3001b; } .cmp-chip.del i { background: #0a5bd6; } .cmp-chip.same i { background: rgb(170,176,184); }
+.cmp-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.cmp-nav { display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.cmp-nav button { width: 34px; height: 30px; border: 0; background: transparent; cursor: pointer; color: var(--ink); }
+.cmp-nav span { padding: 0 8px; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmp-msg { font-size: 12.5px; color: var(--muted); }
+.cmp-list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; display: grid; gap: 4px; }
+.cmp-list button { width: 100%; text-align: left; display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 8px 10px;
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); cursor: pointer; color: var(--ink); font: inherit; font-weight: 700; overflow-wrap: anywhere; }
+.cmp-none { font-size: 12.5px; color: var(--muted); margin: 0; }
+.measbar { left: 50%; top: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); flex-direction: column; align-items: stretch; gap: 6px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px; z-index: 3; box-shadow: 0 6px 20px rgb(0 0 0 / .15); }
+.stage:has(#cmpBar:not([hidden])) .measbar { top: 104px; }
+.measbar select { height: 30px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; padding: 0 6px; }
+.meas-total { font-family: var(--font-num); font-weight: 500; font-size: 14px; min-width: 7em; font-variant-numeric: tabular-nums; }
+.meas-cal { font-size: 12.5px; font-weight: 700; }
+.meas-cal input { width: 7em; height: 30px; border: 1px solid var(--accent); border-radius: var(--radius); padding: 0 8px; font-family: var(--font-num); background: var(--bg); color: var(--ink); }
+.measlbl { position: absolute; left: 0; top: 0; transform: translate(var(--x), var(--y)) translate(-50%, -50%); pointer-events: none;
+  background: #1c5daa; color: #fff; font-family: var(--font-num); font-size: 12px; font-weight: 500; padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+  box-shadow: 0 0 0 1.5px #fff; font-variant-numeric: tabular-nums; }
+.measlbl.area { background: #fff; color: #1c5daa; box-shadow: 0 0 0 1.5px #1c5daa; font-size: 13px; }
+.stage.measuring #cv { cursor: crosshair; }
+.cmpbox { position: absolute; border: 2px dashed var(--accent); border-radius: 6px; pointer-events: none; }
+@media (max-width: 520px) { .cmp-title { display: none; } }
+
+/* field records */
+.reclayer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.rec { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; font: inherit; }
+.rec-pin {
+  transform: translate(var(--x), var(--y)) translate(-50%, -100%);
+  width: 30px; height: 36px; padding: 0 0 7px; border: 0; background: none; color: #fff;
+  display: grid; place-items: center;
+}
+.rec-pin::before {
+  content: ""; position: absolute; inset: 0 2px 6px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: var(--rc); border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .45);
+}
+.rec-pin svg { position: relative; width: 15px; height: 15px; margin-top: 1px; }
+.rec-pin.old::before { border-style: dashed; }
+.rec-pin.sel::before { box-shadow: 0 0 0 3px var(--accent), 0 1px 4px rgb(0 0 0 / .45); }
+.rec-note {
+  transform: translate(var(--x), var(--y)) translate(-6px, calc(-100% - 8px));
+  max-width: 240px; padding: 5px 8px; border-radius: 6px; border: 2px solid var(--rc); border-left-width: 5px;
+  background: #fffffff2; color: #17202b; font-size: 13px; line-height: 1.45; text-align: left; white-space: pre-wrap;
+  overflow-wrap: anywhere; box-shadow: 0 1px 5px rgb(0 0 0 / .3);
+}
+.rec-note.old { border-style: dashed; }
+.rec-note::after { content: ""; position: absolute; left: 0; bottom: -8px; width: 2px; height: 8px; background: var(--rc); }
+.stage.placing #cv { cursor: crosshair; }
+.inklayer { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.rt-ink { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--rule); margin-top: 2px; }
+.rt-widths { display: flex; gap: 4px; }
+.rt-widths button { flex: 1; height: 30px; min-width: 30px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.rt-widths button i { display: block; border-radius: 50%; background: var(--ink); }
+.rt-widths button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.rt-ink .btn { padding: 6px 8px; font-size: 12.5px; }
+.stage.inking #cv { cursor: crosshair; }
+.rectools { left: 12px; top: 12px; flex-direction: column; align-items: stretch; gap: 4px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); padding: 6px; }
+.rectools [data-tool] { display: flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent;
+  border-radius: var(--radius); padding: 6px 8px; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.rectools [data-tool] svg { width: 18px; height: 18px; }
+.rectools [data-tool][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.rt-colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding-top: 6px; border-top: 1px solid var(--rule); margin-top: 2px; }
+.rt-colors button, .rc-colors button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--panel); background: var(--rc);
+  box-shadow: 0 0 0 1px var(--rule); cursor: pointer; padding: 0; }
+.rt-colors button[aria-pressed="true"], .rc-colors button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.reccard { left: 12px; bottom: 12px; width: min(340px, calc(100% - 24px)); flex-direction: column; align-items: stretch; gap: 10px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / .22); z-index: 3; }
+.rc-head { display: flex; align-items: center; gap: 8px; }
+.rc-head i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.rc-head .w { color: var(--muted); font-size: 12px; font-family: var(--font-num); }
+.rc-x { margin-left: auto; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); padding: 2px 6px; }
+.rc-body { display: grid; gap: 8px; }
+.rc-body img { width: 100%; max-height: 220px; object-fit: contain; background: var(--stage); border-radius: var(--radius); cursor: zoom-in; }
+.rc-body textarea { width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); font: inherit; color: var(--ink); }
+.rc-voice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rc-voice audio { width: 100%; height: 36px; }
+.rc-voice .w { font-family: var(--font-num); font-size: 12.5px; color: var(--muted); }
+.rc-colors { display: flex; gap: 8px; }
+.rc-act { display: flex; gap: 8px; align-items: center; }
+.btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+.btn:disabled { opacity: .45; cursor: default; }
+.recbig { background: rgb(0 0 0 / .82); z-index: 5; cursor: zoom-out; }
+.recbig img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cropbar { left: 50%; top: 12px; transform: translateX(-50%); flex-wrap: wrap; justify-content: center; gap: 8px; max-width: calc(100% - 24px);
+  background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); padding: 8px 10px; z-index: 3; }
+.cropbar span { font-size: 13px; font-weight: 700; }
+.cropbox { position: absolute; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / .25); pointer-events: none; }
+.stage.cropping #cv { cursor: crosshair; }
+.btn.toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.toggle svg { width: 16px; height: 16px; }
+.rec-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+.rec-list button { width: 100%; display: grid; grid-template-columns: 12px auto 1fr auto; gap: 8px; align-items: center; text-align: left;
+  border: 0; background: transparent; padding: 6px 4px; border-radius: var(--radius); cursor: pointer; font-size: 12.5px; color: var(--ink); }
+.rec-list button:hover { background: var(--bg); }
+.rec-list i { width: 10px; height: 10px; border-radius: 50%; }
+.rec-list .k { font-weight: 700; }
+.rec-list .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--muted); }
+.rec-list .w { font-family: var(--font-num); font-size: 11.5px; color: var(--muted); }
+.rec-empty { font-size: 12.5px; color: var(--muted); line-height: 1.6; padding: 4px 0; }
+.recrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recrow label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; margin-right: auto; cursor: pointer; }
+.btn.small { padding: 5px 10px; font-size: 12.5px; }
+.card input[type="radio"], .card input[type="checkbox"] { width: auto; padding: 0; }
+.rep-scope { display: grid; gap: 6px; font-size: 13px; }
+.rep-scope label, .rep-chk { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.card .rep-msg { color: var(--ink); font-weight: 700; }
+.card #repAuthor { font-family: var(--font-ui); }
+.rep-btn { width: 100%; }
+.rep-btn svg { width: 16px; height: 16px; }
+@media (max-width: 520px) {
+  .rectools [data-tool] span { display: none; } .bar .btn.toggle span { display: none; }
+  .rectools { flex-direction: row; flex-wrap: wrap; align-items: center; right: 12px; }
+  .rt-colors { grid-template-columns: repeat(5, 22px); border-top: 0; border-left: 1px solid var(--rule); margin: 0 0 0 auto; padding: 0 0 0 8px; }
+  .rt-ink { flex-basis: 100%; grid-template-columns: auto 1fr 1fr 1fr; align-items: center; }
+  .rt-widths button { width: 34px; flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand"><span class="mark">SEN</span><span class="brand-name">図面ビューア</span></div>
+    <div class="file"><span class="file-name" id="fileName">—</span><span class="badge" id="sampleBadge" hidden>サンプル</span><span class="badge" id="noteBadge" title="元の PDF と表示が異なる可能性があります。下の「変換時の注意」をご覧ください。" hidden>要確認</span>
+      <div class="filesw" id="fileSw" hidden>
+        <button id="fPrev" aria-label="前の図面">◀</button>
+        <select id="fSel" aria-label="図面を選ぶ"></select>
+        <button id="fNext" aria-label="次の図面">▶</button>
+      </div>
+    </div>
+    <button class="btn toggle" id="cmpBtn" aria-pressed="false" title="古い版と重ねて違いを表示" aria-label="版の比較"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="10" y="3" width="11" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/></svg><span>版の比較</span></button>
+    <button class="btn toggle" id="measBtn" aria-pressed="false" title="長さ・面積を測る" aria-label="測る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16.5 16.5 3 21 7.5 7.5 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 13l2 2M10 10l1.5 1.5M13 7l2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>測る</span></button>
+    <button class="btn toggle" id="recBtn" aria-pressed="false" title="現場記録（マーク・文字・手書き・音声・写真）" aria-label="現場記録"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>現場記録</span></button>
+    <a class="btn" id="toConvert" href="index.html" data-go="convert" title="PDF を .sen に変換します">変換</a>
+    <label class="btn primary" for="fileInput">ファイルを開く</label>
+    <input id="fileInput" type="file" accept=".sen,.sz" multiple hidden>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="reclayer" id="recLayer"></div>
+    <div class="hud rectools" id="recTools" hidden></div>
+    <div class="hud reccard" id="recCard" hidden></div>
+    <div class="hud cmpbar" id="cmpBar" hidden>
+      <div class="cmp-row">
+        <span class="cmp-title">比較中　旧版：<b id="cmpOld"></b></span>
+        <button class="cmp-chip add" data-show="add" aria-pressed="true"><i></i>追加 <b id="cmpAddN">—</b></button>
+        <button class="cmp-chip del" data-show="del" aria-pressed="true"><i></i>削除 <b id="cmpDelN">—</b></button>
+        <button class="cmp-chip same" data-show="same" aria-pressed="true"><i></i>変更なし</button>
+        <span class="cmp-nav" id="cmpNav" hidden><button id="cmpPrev" aria-label="前の変更箇所">◀</button><span id="cmpPos"></span><button id="cmpNext" aria-label="次の変更箇所">▶</button></span>
+        <button class="btn small" id="cmpEnd">比較を終わる</button>
+      </div>
+      <div class="cmp-msg" id="cmpMsg" hidden></div>
+    </div>
+    <div class="hud measbar" id="measBar" hidden>
+      <div class="cmp-row">
+        <select id="measScale" aria-label="縮尺"></select>
+        <span class="meas-total" id="measTotal">—</span>
+        <button class="btn small" id="measUndo">1つ戻す</button>
+        <button class="btn small" id="measClear">クリア</button>
+        <button class="btn small" id="measEnd">終わる</button>
+      </div>
+      <div class="cmp-row meas-cal" id="measCal" hidden>
+        <span>この寸法の長さ</span><input id="measCalIn" type="number" inputmode="decimal" min="0" step="any" placeholder="例 3600"><span>mm</span>
+        <button class="btn small primary" id="measCalOk">決定</button><button class="btn small" id="measCalNo">やめる</button>
+      </div>
+      <div class="cmp-msg" id="measMsg"></div>
+    </div>
+    <div class="overlay" id="cmpPick" hidden>
+      <div class="card">
+        <h2>比べる古い版を選ぶ</h2>
+        <p>いま開いている図面を新しい版として、選んだ図面との違いを表示します。追加は赤、削除は青、変わらない線は薄い灰色になります。</p>
+        <ul class="cmp-list" id="cmpList"></ul>
+        <p class="cmp-none" id="cmpNone" hidden>一緒に開いている図面はありません。古い版の .sen を選んでください。</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="btn" id="cmpPickClose">やめる</button>
+          <label class="btn primary" for="cmpFile">ファイルから選ぶ</label>
+        </div>
+        <input id="cmpFile" type="file" accept=".sen,.sz" hidden>
+      </div>
+    </div>
+    <div class="hud cropbar" id="cropBar" hidden>
+      <span>変換する範囲をドラッグで囲んでください</span>
+      <button class="btn small primary" id="cropOk" disabled>この範囲で変換</button>
+      <button class="btn small" id="cropCancel">やめる</button>
+    </div>
+    <div class="overlay" id="repDlg" hidden>
+      <form class="card" id="repForm" autocomplete="off">
+        <h2>現場記録の報告書（PDF）</h2>
+        <p>この図面に付けた記録を、図面上の位置・写真・メモと一緒に A4 の PDF にまとめます。</p>
+        <label class="label" for="repAuthor">作成者</label>
+        <input id="repAuthor" type="text" placeholder="例：山田（任意）" maxlength="40">
+        <div class="rep-scope" id="repScope">
+          <label><input type="radio" name="repScope" value="page" checked> <span id="repScopePage">このページ</span></label>
+          <label id="repScopeAllRow"><input type="radio" name="repScope" value="all"> <span id="repScopeAll">すべてのページ</span></label>
+        </div>
+        <label class="rep-chk"><input type="checkbox" id="repOld" checked> 以前の版で付けた記録も入れる</label>
+        <p class="rep-msg" id="repMsg" hidden></p>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn" id="repCancel">やめる</button>
+          <button type="submit" class="btn primary" id="repGo">PDF を作成</button>
+        </div>
+      </form>
+    </div>
+    <div class="overlay recbig" id="recBig" hidden><img id="recBigImg" alt="記録の写真"></div>
+    <input id="recPhotoIn" type="file" accept="image/*" capture="environment" hidden>
+    <input id="recImportIn" type="file" accept=".zip,application/zip" hidden>
+    <div class="hud scale" id="scale"><div class="sb" id="sbLine"></div><span id="sbLabel">—</span></div>
+    <div class="hud zoomctl">
+      <button id="zoomIn" aria-label="拡大">＋</button>
+      <button id="zoomOut" aria-label="縮小">−</button>
+      <button id="zoomFit" class="fit" aria-label="全体を表示">全体</button>
+    </div>
+    <div class="hud pager" id="pager" hidden>
+      <button id="pgPrev" aria-label="前のページ">◀</button>
+      <select id="pgSel" aria-label="ページを選ぶ"></select>
+      <button id="pgNext" aria-label="次のページ">▶</button>
+    </div>
+    <div class="hud toast" id="toast" hidden></div>
+    <div class="overlay drop" id="dropHint" hidden>ここにドロップして開く</div>
+    <div class="overlay" id="pwCard" hidden>
+      <form class="card" id="pwForm" autocomplete="off">
+        <h2>パスワードが必要です</h2>
+        <p>この図面は暗号化されています。受け取ったパスワードを入力してください。</p>
+        <input id="pwInput" type="password" inputmode="text" placeholder="パスワード" aria-label="パスワード">
+        <div class="err" id="pwErr" hidden>パスワードが違います。もう一度入力してください。</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn" id="pwCancel">やめる</button>
+          <button type="submit" class="btn primary">開く</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel">
+    <p class="hint" id="sampleHint" hidden>サンプル（解像度テスト図）を表示中。拡大すると 1200 dpi の縞まで一本ずつ見えます。<span class="long">自分の図面は「ファイルを開く」から .sen ファイルを選んでください。</span></p>
+    <section class="sec">
+      <div class="sec-h"><span class="label">下図の濃さ</span><span class="label" id="baseVal"></span></div>
+      <div class="swatchrow"><span>薄い</span><input id="baseRange" type="range" min="0" max="100" value="50" aria-label="下図の濃さ"><span>濃い</span></div>
+    </section>
+    <section class="sec" id="recSec">
+      <div class="sec-h"><span class="label">現場記録</span><span class="label" id="recCount"></span></div>
+      <div class="recrow">
+        <label class="chk"><input type="checkbox" id="recShow" checked> 図面に表示する</label>
+        <button class="btn small" id="recExport">書き出し</button>
+        <label class="btn small" for="recImportIn">読み込み</label>
+      </div>
+      <ul class="rec-list" id="recList"></ul>
+      <button class="btn rep-btn" id="recReport" title="記録を図面の位置・写真・メモと一緒に A4 の PDF にまとめます"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z M14 3v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h6M9 16h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>報告書を作る（PDF）</button>
+      <p class="note" id="recOlder" hidden></p>
+      <p class="note">記録はこの端末に保存され、図面ファイルは変更しません。新しい版の図面を開いても、同じ図名・ページの記録が表示されます。</p>
+    </section>
+    <button class="more" id="moreBtn" aria-expanded="false" aria-controls="detail">色別表示と図面情報 ▾</button>
+    <div class="detail" id="detail" hidden>
+      <section class="sec">
+        <span class="label">色別表示（タップで表示／非表示）</span>
+        <div class="chips" id="chips"></div>
+      </section>
+      <section class="sec">
+        <span class="label">表題欄</span>
+        <table class="tb" id="tb"><tbody></tbody></table>
+      </section>
+      <p class="note">ファイルはこの端末の中だけで開いています。どこにも送信していません。</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const SAMPLE_B64 = "U0VOMQB42u1aS2zcRBj+venSlraQpkiEHGAYDiTgujPjt1EOTRMoEFGgRTyiKNrsehNTZ3fZNWnSqhIXSiUQ4oQ4oIrXBU60J8QJISTUUIlHJW5wQeICXKBIHJG98a439W68Xadsy0yi/5uH5/++f2Y8Hq/8+V6AU3gZW0zEldyCXcPWzKkgh60ZjRBRlsmsiF/CFpEIVaguM2bIiqaommYqIq55q+56p+NOqYAtXMR+bbV83MZW6WXXFXHRcV1szVCRinRWxCewRURcyNUWwwvsZbtULhSwVcy5NVvE+VwluObFslPCFjktNpzXIs5niEhEX1zdf93VCWzRa3XeVnlIlJ5yiemqGLFXR0Ekol0/LqakxKWZhhixMVwpESlMbJitY6F+HOtmy1jilzGR1O7cz4p4PuflF4PbcYb499pMcMfNsB6sHFglsGpgtcDqgTVEOjsrYs9e8eqbgIct/PTU0SPTzxx79MgT6Mmnj0xMIbQfoWNTR4+hI09MP49FvIItpop4FVuyKuKac9LGFmUiLqzU797VIC7XLmGLEV2SDRHnowNVLvk0C3MFMlekWMQnscX80fVrp3L5RTTvlvPHLeTaRQ+No8Vy1TlZLnk5F9W8qlOxayKqOguLftuyXfWcfLNFQkfrGbTs1Jx510bjqGrXyu6yXXgIFd2chxaquVU0jkplr9EitQSlmGFQemxMsqxJJusiJpWgQsVZ59ADDp2GHEb8uFFJN7ug0NUmhcHSpJBDCkoiYVA5YRxasDdtRqI0SKJjRU2WJokakrBoJExJNRItJJGjJDJJNRI9JFFaSNRUIzFCEi1KotBUIzFDEqOFREs1Ekoay6tl6lWWLBbZfxYmoKGNYCoeGs3nKohJREZLS2MWOvicip7VCFmZlAk5TAkhiDJZUTXdMAk6OHFocurhRw4/9njLLkEVdZMB8Kd8U12NXUILdVFJZb3oUnXJCJVpscqoySRd7Uac0hRHehKn6ZISilPixTFD6kqbHGojkq71ok2XmwMnx2oztUQPzKY21tSm0p60mU1t8U9zTZFYV+NGJbWpTjZ6UWeoTXU0OFtdrU8xJUXpSl9THVN7UWfSiLr4TYRJVO5G27RTslEtt1Rx7RoanaYHptmBaRmNo/lczUb5slt+uYpce9l2ayI64RS8RUTQOKKoYC87eRtVnBXbHbNadDImb7KhKIakat3I9F90KvVTlf96gkbLVWfBKeXcQOdYK71sdt41DCrJenfsTEnMrtJ02BtHovVRF9f5deLP0wZSTe5MqhoSSbIulDakCkOj02wDqa6mQ6q2IaUGGp2WN5AaejqkWnNy/d1j3s3lj7cymZssI2ZKJMEBneqnZ/3XriXby2HrFK5V8/7LXXDLzVWq5XlbqhSCXxWq+bn5Vc9/M9PkYIlU7ZxnF4KzJNP2U7KfaMcYs5hpKbJk6OQFLGKvXHZ9f3Zp/wl73t9isIhfmltaCn4dIOrp08YtAEJWyN6RjUl3ZzumsWzSNJ7tJT2VTTutZv+r9L6Q7ff0Z/9LTD19mcny1GP6ZYCPwU2fhEzz75X7Ab4avHBlG5y/sg0Of/TXNvjwr23w4+7f98Fv+wC2Dt4bviTANwK8PVDHdwbWBLjol0Nsbf/yji2XdA0xnBXgNQHezNTxrcwZAV7tvvzZvv6L7RoGowg2XBLqtgB5WBOaNdF8ktZP9t4EQ3I9Bn0SDsFZYQIOwhmhno/a+Pq4K9vVb/TAJ6Zvpl4BGYqBYUAjpnAdGvgy4JDGGsZwL0y2momYuo0GwT1JrttiV78O8inkwGEffDA8DHcCG4G76kZpFJWbveEfvglw4MChj05VQ7AXcGAG4fYkBjV7tDXc1Sau+HGQAwcOHDg03ot2wy4Yvg32wIifG2kW4+o6F3mPG6PHz/wcwIEDBw4cOHDgEPltagdshyHfDLbLDd4KO9eLnXPcFXfV366+/mLgh3OZ789lOtjR+/xv8ODntQz8tJY5DN9dzMC3FzO/HoLgS7i3ByD4Am4jvjPQaE/luvfH4A0RXhchCQTfr72ZqeNbGQi+Y7vWcqS+23JHvx8/0EVEsVAEe03w7aXQFiAfremH1j96DrMTTMKhswJMwMEzwnq+Ya+u6VAf66GfPZ9/cCuHNTkwoEXfFEABuVg3Yd3/t+Fyn8xOcsBw72TdILhnIlJsYxJcwl2l5er8DbecthCG4U4GI3CX0shtKPIG3uAXL/O7ZmthEG7HMQbBEOzFm5g2fbkr7ur/4+pvvkNxiMBu2DUMt8GekbrZDbtGInWdi7wH78F78B4bi7/xZwyHGxd2wPZB3wwlzA3CrbBzqH2Ou+KuuCvuirvirhK44m/oHDhwiIELnwrw7h44F/zXM/8CakuFIw==";
+const SAMPLE_NAME = "サンプル：解像度テスト図";
+const MM = 72 / 25.4;
+const DRAW_FONT = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans CJK JP","Noto Sans JP","BIZ UDPGothic",sans-serif';
+const $ = (id) => document.getElementById(id);
+const stage = $("stage");
+let cv = $("cv"), ctx = cv.getContext("2d");      // swapped for a moment when the report draws off screen
+
+class UserError extends Error {}
+
+const state = {
+  doc: null, view: { s: 1, tx: 0, ty: 0 }, fitS: 1,
+  dpr: Math.min(window.devicePixelRatio || 1, 2.5),
+  baseT: 0.5, hidden: new Set(),
+  rendered: null, lastRenderMs: 0, interacting: false, raf: 0, idle: 0,
+  cssW: 0, cssH: 0,
+};
+window.__sz = state;
+state.file = null; state.page = 0;
+
+/* ---------- colour helpers ---------- */
+function baseGray(t) { return 0.85 - 0.75 * t; }            // stroke gray for base lines
+function fillFactor(t) { return 0.45 + 0.8 * t; }            // darkness factor for base fills
+function css(c) { return `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`; }
+function family(c) {
+  if (!c) return null;
+  const [r, g, b] = c, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (mx - mn < 0.06) return mx < 0.06 ? "black" : mn > 0.94 ? "white" : "gray";
+  let h;
+  const d = mx - mn;
+  if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  if (h < 18 || h >= 330) return "red";
+  if (h < 48) return "orange";
+  if (h < 70) return "yellow";
+  if (h < 165) return "green";
+  if (h < 200) return "cyan";
+  if (h < 255) return "blue";
+  return "purple";
+}
+const FAM = {
+  gray: ["下図（灰色）", [0.6, 0.6, 0.6]], black: ["黒", [0.1, 0.1, 0.1]], red: ["赤", [0.9, 0.1, 0.1]],
+  orange: ["橙", [0.95, 0.55, 0.1]], yellow: ["黄", [0.85, 0.75, 0.1]], green: ["緑", [0.1, 0.7, 0.2]],
+  cyan: ["水色", [0.1, 0.75, 0.85]], blue: ["青", [0.1, 0.4, 0.95]], purple: ["紫", [0.55, 0.1, 0.6]],
+  image: ["写真・画像", [0.5, 0.6, 0.7]],
+};
+const isGray = (c) => c && Math.abs(c[0] - c[1]) < 0.02 && Math.abs(c[1] - c[2]) < 0.02 && c[0] > 0.05 && c[0] < 0.95;
+
+/* ---------- file reading ---------- */
+function b64ToBytes(s) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+
+async function inflate(u8) {
+  if (!("DecompressionStream" in window)) {
+    throw new UserError("このブラウザでは開けません。iOS 16.4 以降の Safari、または最新の Chrome・Edge でお試しください。");
+  }
+  const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function askPassword(showError) {
+  return new Promise((resolve) => {
+    $("pwCard").hidden = false; $("pwErr").hidden = !showError;
+    const inp = $("pwInput"); inp.value = ""; setTimeout(() => inp.focus(), 30);
+    const done = (v) => { $("pwCard").hidden = true; $("pwForm").onsubmit = null; $("pwCancel").onclick = null; resolve(v); };
+    $("pwForm").onsubmit = (e) => { e.preventDefault(); done(inp.value); };
+    $("pwCancel").onclick = () => done(null);
+  });
+}
+
+async function decrypt(u8, pw) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const salt = u8.slice(5, 21), iv = u8.slice(21, 33), iter = dv.getUint32(33, true), ct = u8.slice(37);
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" },
+    km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct));
+}
+
+async function openBytes(u8, name, isSample, presetPw) {
+  const T = { start: performance.now() };
+  const magic = u8.length >= 6 ? String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) : "";
+  if (magic !== "SEN1" && magic !== "SZ01") {          // SZ01 = files from the early prototype
+    throw new UserError("このファイルは .sen 形式ではありません。PDF から変換した .sen ファイルを選んでください。");
+  }
+  let z, encrypted = false, decMs = 0;
+  if (u8[4] & 1) {
+    encrypted = true;
+    let wrong = false, preset = presetPw || null;
+    for (;;) {
+      const pw = preset !== null ? preset : await askPassword(wrong);
+      preset = null;                                   // a password handed over by the converter is tried once
+      if (pw === null) return false;
+      const t = performance.now();
+      try { z = await decrypt(u8, pw); decMs = performance.now() - t; break; } catch (e) { wrong = true; }
+    }
+  } else {
+    z = u8.subarray(5);
+  }
+  const t1 = performance.now();
+  const body = await inflate(z);
+  const t2 = performance.now();
+  const file = parseFile(body);
+  if (isSample && state.userOpened) return false;    // a real file arrived while the sample was loading
+  file.info = { name, bytes: u8.length, encrypted, isSample };
+  const prev = { file: state.file, page: state.page, doc: state.doc };
+  if (typeof cmp !== "undefined" && cmp.on) { cmp.on = false; cmp.old = null; cmp.res = null; cmp.doc = null; updateCompareUI(); }
+  state.file = file;
+  try { showPage(0); }
+  catch (e) { Object.assign(state, prev); if (prev.file) updatePager(); throw e; }   // keep showing the previous drawing
+  state.hidden.clear();
+  const doc = state.doc;
+  // total excludes the time spent typing a password
+  const total = encrypted ? decMs + (performance.now() - t1) : performance.now() - T.start;
+  doc.timing = { ...doc.timing, decrypt: decMs, inflate: t2 - t1, total };
+  updateFileUI();
+  return true;
+}
+
+/* ---------- pages ---------- */
+function showPage(k) {
+  const file = state.file;
+  const t0 = performance.now();
+  let doc = file.docs[k];
+  if (!doc) {
+    doc = decodePage(file, k);
+    const t1 = performance.now();
+    build(doc);
+    doc.timing = { decrypt: 0, inflate: 0, decode: t1 - t0, build: performance.now() - t1 };
+    file.docs[k] = doc;
+  }
+  doc.file = file.info;
+  state.doc = doc; state.page = k;
+  fitView();
+  const t2 = performance.now();
+  render();
+  state.rendered = { ...state.view };
+  doc.timing.draw = performance.now() - t2;
+  doc.timing.total = performance.now() - t0;
+  updatePager();
+  recLoad();
+  if (typeof cmp !== "undefined" && cmp.on && cmp.old) runCompare();
+}
+function pageName(k) {
+  const h = state.file.pages[k].head, n = state.file.pages.length;
+  const base = h.label ? `${h.label}（${k + 1}/${n}）` : `${k + 1} / ${n}`;
+  return h.scan ? base + " スキャン" : base;
+}
+function updatePager() {
+  const n = state.file.pages.length, k = state.page;
+  $("pager").hidden = n < 2;
+  if (n < 2) return;
+  const sel = $("pgSel");
+  if (sel.options.length !== n || sel.dataset.file !== state.file.info.name) {
+    sel.innerHTML = "";
+    for (let i = 0; i < n; i++) sel.add(new Option(pageName(i), String(i)));
+    sel.dataset.file = state.file.info.name;
+  }
+  sel.value = String(k);
+  $("pgPrev").disabled = k === 0;
+  $("pgNext").disabled = k === n - 1;
+}
+function gotoPage(k) {
+  if (!state.file || k < 0 || k >= state.file.pages.length || k === state.page) return;
+  showPage(k);
+  updateFileUI();
+}
+
+/* ---------- decoding ---------- */
+function parseFile(body) {
+  const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  const secs = [];
+  for (let o = 0; o + 4 <= body.length;) { const L = dv.getUint32(o, true); o += 4; secs.push(body.subarray(o, o + L)); o += L; }
+  const head = JSON.parse(new TextDecoder().decode(secs[0]));
+  let pages, blobBytes;
+  if (head.pages) {                                  // format v1.0: header, 3 sections per page, image bytes
+    const n = head.pages.length;
+    pages = head.pages.map((ph, k) => ({ head: ph, counts: secs[1 + 3 * k], xs: secs[2 + 3 * k], ys: secs[3 + 3 * k] }));
+    blobBytes = secs.length > 1 + 3 * n ? secs[1 + 3 * n] : null;
+  } else {                                           // early single-page files
+    pages = [{ head, counts: secs[1], xs: secs[2], ys: secs[3] }];
+    blobBytes = secs[4] || null;
+  }
+  for (const p of pages) { p.head.meta = head.meta; p.head.blobs = head.blobs; }
+  return { head, meta: head.meta || {}, blobs: head.blobs || [], blobBytes, pages, docs: [], bitmaps: [], pending: new Set() };
+}
+
+function decodePage(file, k) {
+  const { head, counts, xs, ys } = file.pages[k];
+  let ci = 0, xi = 0, yi = 0;
+  const rc = () => { let n = 0, s = 0, c; do { c = counts[ci++]; n |= (c & 0x7f) << s; s += 7; } while (c & 0x80); return n >>> 0; };
+  // pass 1: structure
+  const subStart = [], subLen = [], groupSub = [], batches = [];
+  let npts = 0;
+  for (const [sid, ng] of head.batches) {
+    if (sid < 0) { batches.push({ sid, img: ng, g0: 0, g1: 0 }); continue; }     // [-1, n] = draw image n here
+    const g0 = groupSub.length;
+    for (let g = 0; g < ng; g++) {
+      const ns = rc();
+      groupSub.push(subStart.length);
+      for (let k = 0; k < ns; k++) { const n = rc(); subStart.push(npts); subLen.push(n); npts += n; }
+    }
+    batches.push({ sid, g0, g1: groupSub.length });
+  }
+  groupSub.push(subStart.length);
+  // pass 2: coordinates (deltas restart on every page)
+  const P = new Float32Array(npts * 2), q = head.q;
+  let px = 0, py = 0;
+  for (let i = 0; i < npts; i++) {
+    let n = 0, s = 0, c;
+    do { c = xs[xi++]; n |= (c & 0x7f) << s; s += 7; } while (c & 0x80);
+    px += (n >>> 1) ^ -(n & 1);
+    n = 0; s = 0;
+    do { c = ys[yi++]; n |= (c & 0x7f) << s; s += 7; } while (c & 0x80);
+    py += (n >>> 1) ^ -(n & 1);
+    P[2 * i] = px * q; P[2 * i + 1] = py * q;
+  }
+  return { head, P, subStart, subLen, groupSub, batches, npts, fileRef: file };
+}
+
+function build(doc) {
+  const { head, P, subStart, subLen, groupSub } = doc;
+  const [W, H] = head.page;
+  const NX = 8, NY = 6, tw = W / NX, th = H / NY;
+  const fams = new Map();
+  doc.bitmaps = doc.fileRef.bitmaps;               // shared by all pages of the file
+  doc.nImages = 0;
+  for (const b of doc.batches) {
+    if (b.sid < 0) {                                  // image placement
+      const im = head.images[b.img], m = im.m;
+      b.fam = "image"; b.base = false; fams.set("image", (fams.get("image") || 0) + 1);
+      const xs = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]];
+      b.bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      if (im.clip) b.bb = [Math.max(b.bb[0], im.clip[0]), Math.max(b.bb[1], im.clip[1]), Math.min(b.bb[2], im.clip[2]), Math.min(b.bb[3], im.clip[3])];
+      b.im = im; doc.nImages++;
+      continue;
+    }
+    const st = head.styles[b.sid];
+    b.st = st;
+    b.fam = family(st.stroke || st.fill);
+    b.base = st.kind === "s" ? isGray(st.stroke) : isGray(st.fill);
+    if (b.fam && b.fam !== "white") fams.set(b.fam, (fams.get(b.fam) || 0) + 1);
+    b.bb = [Infinity, Infinity, -Infinity, -Infinity];
+    const addSub = (path, k, close) => {
+      const a = subStart[k], n = subLen[k];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const x = P[2 * (a + i)], y = P[2 * (a + i) + 1];
+        if (i === 0) path.moveTo(x, y); else path.lineTo(x, y);
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      if (close) path.closePath();
+      return [x0, y0, x1, y1];
+    };
+    const grow = (bb, r) => { if (r[0] < bb[0]) bb[0] = r[0]; if (r[1] < bb[1]) bb[1] = r[1]; if (r[2] > bb[2]) bb[2] = r[2]; if (r[3] > bb[3]) bb[3] = r[3]; };
+    if (st.kind === "s") {
+      const tiles = new Map();
+      for (let g = b.g0; g < b.g1; g++) {
+        for (let k = groupSub[g]; k < groupSub[g + 1]; k++) {
+          // bbox first to pick the tile, then add to that tile's path
+          const a = subStart[k], n = subLen[k];
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          for (let i = 0; i < n; i++) { const x = P[2 * (a + i)], y = P[2 * (a + i) + 1];
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          const tx = Math.min(NX - 1, Math.max(0, Math.floor((x0 + x1) / 2 / tw)));
+          const ty = Math.min(NY - 1, Math.max(0, Math.floor((y0 + y1) / 2 / th)));
+          const key = ty * NX + tx;
+          let t = tiles.get(key);
+          if (!t) { t = { p: new Path2D(), bb: [Infinity, Infinity, -Infinity, -Infinity] }; tiles.set(key, t); }
+          grow(t.bb, addSub(t.p, k, false));
+        }
+      }
+      b.tiles = [...tiles.values()];
+      for (const t of b.tiles) grow(b.bb, t.bb);
+    } else {
+      b.fills = [];
+      for (let g = b.g0; g < b.g1; g++) {
+        const p = new Path2D(), bb = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let k = groupSub[g]; k < groupSub[g + 1]; k++) grow(bb, addSub(p, k, true));
+        b.fills.push({ p, bb });
+        grow(b.bb, bb);
+      }
+    }
+  }
+  // texts: family, horizontal fit factor
+  ctx.save();
+  ctx.font = `100px ${DRAW_FONT}`;
+  for (const t of head.texts) {
+    t.fam = family(t.c);
+    t.base = isGray(t.c);
+    if (t.fam && t.fam !== "white") fams.set(t.fam, (fams.get(t.fam) || 0) + 1);
+    const m = ctx.measureText(t.t).width * t.size / 100;
+    t.sx = t.len > 0 && m > 0 ? Math.min(2, Math.max(0.5, t.len / m)) : 1;
+    t.ang = Math.atan2(t.dy, t.dx);
+  }
+  ctx.restore();
+  doc.fams = fams;
+  // decode the photos this page uses in the background (once per file); redraw when they arrive
+  const file = doc.fileRef;
+  for (const im of head.images || []) {
+    const i = im.b;
+    if (file.pending.has(i)) continue;
+    file.pending.add(i);
+    const bl = file.blobs[i];
+    const blob = new Blob([file.blobBytes.subarray(bl.off, bl.off + bl.len)], { type: bl.mime });
+    createImageBitmap(blob).then((bm) => { file.bitmaps[i] = bm; requestRender(false); }).catch(() => {});
+  }
+}
+
+/* ---------- view ---------- */
+function resize() {
+  const r = stage.getBoundingClientRect();
+  state.cssW = Math.max(1, Math.round(r.width)); state.cssH = Math.max(1, Math.round(r.height));
+  state.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(state.cssW * state.dpr); cv.height = Math.round(state.cssH * state.dpr);
+  cv.style.width = state.cssW + "px"; cv.style.height = state.cssH + "px";
+}
+const FIT_MARGIN = 0.03;             // 全体 leaves 3 % of the screen free on each side
+function fitScale() {
+  const [W, H] = state.doc.head.page;
+  return Math.min(state.cssW / W, state.cssH / H) * (1 - 2 * FIT_MARGIN);
+}
+function fitView() {
+  if (!state.doc) return;
+  const [W, H] = state.doc.head.page;
+  const s = fitScale();
+  state.fitS = s;
+  state.view = { s, tx: (state.cssW - W * s) / 2, ty: (state.cssH - H * s) / 2 };
+}
+/* Keep the sheet on the screen. Never smaller than 全体; along each side the sheet's edge may not come
+   further in than the margin 全体 leaves, and where the sheet is narrower (or shorter) than the screen
+   it stays centred. Applied before every redraw, so dragging, pinching, the wheel, the buttons, jumps
+   to a change or a record, and turning the iPad all end with the sheet in view. */
+function clampView() {
+  if (!state.doc) return;
+  const v = state.view, [W, H] = state.doc.head.page;
+  if (v.s < state.fitS) {                         // e.g. after the screen got larger: grow about its centre
+    const k = state.fitS / v.s, cx = state.cssW / 2, cy = state.cssH / 2;
+    v.tx = cx - (cx - v.tx) * k; v.ty = cy - (cy - v.ty) * k; v.s = state.fitS;
+  }
+  const axis = (t, size, screen) => {
+    const m = screen * FIT_MARGIN, lo = screen - m - size, hi = m;
+    return lo > hi ? (screen - size) / 2 : Math.min(hi, Math.max(lo, t));
+  };
+  v.tx = axis(v.tx, W * v.s, state.cssW);
+  v.ty = axis(v.ty, H * v.s, state.cssH);
+}
+/* Deepest zoom, in screen px per paper mm: where the drawing's own coordinate grid (q) would start
+   to show as jagged curves and letters. 0.02 mm files stop at 50 px/mm, older 0.05 mm files at 25. */
+function maxScale() {
+  const qMm = state.doc ? state.doc.head.q / MM : 0.02;
+  const pxPerMm = Math.min(60, Math.max(25, 1 / qMm));
+  return Math.max(state.fitS * 4, pxPerMm / MM);
+}
+const FOCUS_PX_PER_MM = 12;          // jumping to a change or a record: close enough to read, never deeper
+function zoomAt(f, x, y) {
+  const v = state.view;
+  const ns = Math.min(maxScale(), Math.max(state.fitS, v.s * f));
+  const k = ns / v.s;
+  v.tx = x - (x - v.tx) * k; v.ty = y - (y - v.ty) * k; v.s = ns;
+}
+
+/* ---------- drawing ---------- */
+/* texts carry z = index of the first batch drawn after them (older files: no z, drawn last) */
+function makeTextDrawer(doc, S, vx0, vy0, vx1, vy1, orig, bg) {
+  let ti = 0;
+  const texts = doc.head.texts;
+  return function drawTexts(upTo) {
+    ctx.textBaseline = "alphabetic";
+    for (; ti < texts.length && (texts[ti].z === undefined ? Infinity : texts[ti].z) <= upTo; ti++) {
+      const t = texts[ti];
+      if (state.hidden.has(t.fam)) continue;
+      if (t.size * S < 1.2) continue;
+      if (t.x < vx0 - 200 || t.x > vx1 + 200 || t.y < vy0 - 200 || t.y > vy1 + 200) continue;
+      let c = t.c;
+      if (t.base && !orig) c = [bg, bg, bg];
+      ctx.save();
+      ctx.translate(t.x, t.y); ctx.rotate(t.ang); ctx.scale(t.sx, 1);
+      ctx.font = `${t.size}px ${DRAW_FONT}`;
+      ctx.fillStyle = css(c);
+      if (t.a !== undefined) ctx.globalAlpha = t.a;
+      ctx.fillText(t.t, 0, 0);
+      ctx.restore();
+    }
+  };
+}
+
+function render() {
+  if (!state.doc) return;
+  const t0 = performance.now();
+  drawScene(false);
+  state.lastRenderMs = performance.now() - t0;
+  state.rendered = { ...state.view };
+  cv.style.transform = "";
+  renderOverlay();
+}
+/* the drawing itself, into ctx at state.view; plain = never the comparison picture */
+function drawScene(plain) {
+  const doc = state.doc;
+  const { head } = doc, [W, H] = head.page;
+  const d = state.dpr, v = state.view, S = v.s * d, TX = v.tx * d, TY = v.ty * d;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(S, 0, 0, S, TX, TY);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  const vx0 = -TX / S, vy0 = -TY / S, vx1 = (cv.width - TX) / S, vy1 = (cv.height - TY) / S;
+  const vis = (bb) => bb[2] >= vx0 && bb[0] <= vx1 && bb[3] >= vy0 && bb[1] <= vy1;
+  const minW = Math.max(1, 0.5 * d) / S;            // thinnest line: one device pixel (at least half a CSS px)
+  const orig = false;   // base lines are always drawn at the chosen density (原図 mode removed 2026-10-07)
+  const bg = baseGray(state.baseT), ff = fillFactor(state.baseT);
+  const baseStroke = css([bg, bg, bg]);
+  const CAP = ["butt", "round", "square"], JOIN = ["miter", "round", "bevel"];
+  if (!plain && cmp.on && cmp.res && cmp.doc === doc) {          // version comparison replaces the normal drawing
+    renderCompare(S, vis);
+    ctx.lineWidth = 1 / S; ctx.strokeStyle = "rgba(0,0,0,0.25)"; ctx.strokeRect(0, 0, W, H);
+    return;
+  }
+  const drawTexts = makeTextDrawer(doc, S, vx0, vy0, vx1, vy1, orig, bg);
+  for (let bi = 0; bi < doc.batches.length; bi++) {
+    drawTexts(bi);
+    const b = doc.batches[bi];
+    if (state.hidden.has(b.fam) || !vis(b.bb)) continue;
+    if (b.im) {
+      const bm = doc.bitmaps[b.im.b];
+      if (!bm) continue;
+      const m = b.im.m;
+      ctx.save();
+      if (b.im.clip) { const c = b.im.clip; ctx.beginPath(); ctx.rect(c[0], c[1], c[2] - c[0], c[3] - c[1]); ctx.clip(); }
+      ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      // grow the picture by half a device pixel on every side, so neighbouring pictures
+      // (photos cut into strips) never leave a hairline gap between them
+      const ex = 0.5 / Math.max(1e-6, Math.hypot(m[0], m[1]) * S), ey = 0.5 / Math.max(1e-6, Math.hypot(m[2], m[3]) * S);
+      ctx.transform(1 + 2 * ex, 0, 0, 1 + 2 * ey, -ex, -ey);
+      ctx.transform(1 / bm.width, 0, 0, -1 / bm.height, 0, 1);   // image pixels (y down) -> unit square (y up)
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bm, 0, 0);
+      ctx.restore();
+      continue;
+    }
+    const st = b.st;
+    if (st.stroke) {
+      ctx.strokeStyle = b.base && !orig ? baseStroke : css(st.stroke);
+      ctx.lineWidth = Math.max(st.w, minW);
+      ctx.lineCap = CAP[st.cap] || "butt"; ctx.lineJoin = JOIN[st.join] || "miter";
+      if (st.dash) { ctx.setLineDash(st.dash[0]); ctx.lineDashOffset = st.dash[1]; } else ctx.setLineDash([]);
+    }
+    if (st.fill) {
+      let c = st.fill;
+      if (!orig && isGray(c)) { const g = Math.min(1, Math.max(0, 1 - (1 - c[0]) * ff)); c = [g, g, g]; }
+      ctx.fillStyle = css(c);
+    }
+    // sa / fa: stroke / fill opacity (translucent markers, highlighted areas)
+    const sa = st.sa === undefined ? 1 : st.sa, fa = st.fa === undefined ? 1 : st.fa;
+    if (st.kind === "s") {
+      ctx.globalAlpha = sa;
+      for (const t of b.tiles) if (vis(t.bb)) ctx.stroke(t.p);
+    } else {
+      const rule = st.evenodd ? "evenodd" : "nonzero";
+      for (const f of b.fills) if (vis(f.bb)) {
+        if (st.fill) { ctx.globalAlpha = fa; ctx.fill(f.p, rule); }
+        if (st.kind === "fs") { ctx.globalAlpha = sa; ctx.stroke(f.p); }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.setLineDash([]);
+  drawTexts(Infinity);
+  // sheet edge
+  ctx.lineWidth = 1 / S; ctx.strokeStyle = "rgba(0,0,0,0.25)"; ctx.strokeRect(0, 0, W, H);
+}
+
+function requestRender(gesture) {
+  if (gesture) {
+    state.interacting = true;
+    clearTimeout(state.idle);
+    state.idle = setTimeout(() => { state.interacting = false; requestRender(false); }, 140);
+  }
+  if (!state.raf) state.raf = requestAnimationFrame(frame);
+}
+function frame() {
+  state.raf = 0;
+  if (!state.doc) return;
+  clampView();
+  const r = state.rendered, v = state.view;
+  if (state.interacting && r && state.lastRenderMs > 28) {
+    const k = v.s / r.s;     // cheap preview: move the last picture, redraw when the gesture rests
+    cv.style.transform = `translate(${v.tx - k * r.tx}px,${v.ty - k * r.ty}px) scale(${k})`;
+    renderOverlay();
+  } else {
+    render();
+  }
+  updateScale();
+}
+
+function updateScale() {
+  const pxPerMm = state.view.s * MM;
+  const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+  let mm = steps[0];
+  for (const s of steps) if (s * pxPerMm <= 120) mm = s;
+  $("sbLine").style.width = Math.max(8, mm * pxPerMm) + "px";
+  $("sbLabel").textContent = `図面上 ${mm} mm ・ ×${(state.view.s / state.fitS).toFixed(state.view.s / state.fitS < 10 ? 1 : 0)}`;
+}
+
+/* ---------- UI ---------- */
+const fmtKB = (n) => n >= 1048576 ? (n / 1048576).toFixed(2) + " MB" : (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
+const fmtMs = (n) => (n < 10 ? n.toFixed(1) : Math.round(n)) + " ms";
+/* what the converter could not reproduce exactly (meta.notes: code -> count); same wording as the converter */
+const NOTE_TEXT = {
+  pattern: "模様（パターン）での塗りつぶしは表示されません",
+  shading: "グラデーションの塗りつぶしは表示されません",
+  clip: "複雑な形の切り抜きを四角形で代用しています。はみ出して表示される線がある場合があります",
+  blend: "色の重ね合わせ方（ブレンドモード）は再現されません",
+  softMask: "ぼかしマスクによる透明効果は再現されません",
+  imageAlpha: "半透明の画像は不透明で表示されます",
+};
+const noteLines = (notes) => Object.entries(notes || {}).filter(([k]) => NOTE_TEXT[k]).map(([k, n]) => `${NOTE_TEXT[k]}（${n} か所）`);
+function updateFileUI() {
+  const doc = state.doc, f = doc.file, m = doc.head.meta || {};
+  $("fileName").textContent = f.name;
+  $("sampleBadge").hidden = !f.isSample;
+  $("noteBadge").hidden = !noteLines(m.notes).length;
+  $("sampleHint").hidden = !f.isSample;
+  const [W, H] = doc.head.page;
+  const paper = doc.head.sheet ? "範囲指定" : paperName(W / MM, H / MM);
+  const ratio = m.src_bytes ? `1/${(m.src_bytes / f.bytes).toFixed(1)}` : "—";
+  const t = doc.timing;
+  const rows = [
+    ["図面", m.src || f.name, "jp"],
+    ...(state.file.pages.length > 1 ? [["ページ", pageName(state.page), "jp"]] : []),
+    ...(doc.head.scan ? [["ページの種類", "スキャン画像（画像のまま収録。拡大すると粗くなります）", "jp"]] : []),
+    ...(noteLines(m.notes).length ? [["変換時の注意", "元の PDF と表示が異なる可能性があります：" + noteLines(m.notes).join("／"), "jp"]] : []),
+    ["用紙", `${paper}（${Math.round(W / MM)} × ${Math.round(H / MM)} mm）`, "jp"],
+    ["元のPDF", m.src_bytes ? fmtKB(m.src_bytes) : "—"],
+    ["SENファイル", fmtKB(f.bytes), "", "key"],
+    ["容量の比率", ratio, "", "key"],
+    ["座標の精度", m.q_mm ? `${m.q_mm} mm 格子（誤差 ±${(m.q_mm / 2).toFixed(3)} mm）` : "—", "jp"],
+    ["線・点の数", `${doc.npts.toLocaleString()} 点`, "jp"],
+    ...(doc.nImages ? [["写真・画像", `${doc.nImages} 枚`, "jp"]] : []),
+    ["暗号化", f.encrypted ? "あり（AES-256）" : "なし", "jp"],
+    [state.page === 0 ? "開くまで" : "表示まで", fmtMs(t.total), "", "key"],
+    ["内訳", (f.encrypted ? `復号 ${fmtMs(t.decrypt)} / ` : "") + `解凍 ${fmtMs(t.inflate)} / 展開 ${fmtMs(t.decode)} / 準備 ${fmtMs(t.build)} / 描画 ${fmtMs(t.draw)}`, "jp"],
+  ];
+  const tb = $("tb").tBodies[0];
+  tb.innerHTML = "";
+  for (const [k, v, cls, rowcls] of rows) {
+    const tr = document.createElement("tr"); if (rowcls) tr.className = rowcls;
+    const th = document.createElement("th"); th.textContent = k;
+    const td = document.createElement("td"); td.textContent = v; if (cls) td.className = cls;
+    tr.append(th, td); tb.append(tr);
+  }
+  buildChips();
+  updateScale();
+}
+function paperName(w, h) {
+  const a = Math.max(w, h), b = Math.min(w, h);
+  const sizes = { A0: [1189, 841], A1: [841, 594], A2: [594, 420], A3: [420, 297], A4: [297, 210] };
+  for (const [n, [x, y]] of Object.entries(sizes)) if (Math.abs(a - x) < 6 && Math.abs(b - y) < 6) return n;
+  return "任意サイズ";
+}
+function buildChips() {
+  const box = $("chips"); box.innerHTML = "";
+  const order = ["gray", "black", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "image"];
+  for (const k of order) {
+    if (!state.doc.fams.has(k)) continue;
+    const b = document.createElement("button");
+    b.className = "chip"; b.type = "button";
+    b.setAttribute("aria-pressed", state.hidden.has(k) ? "false" : "true");
+    const sw = document.createElement("i"); sw.style.background = css(FAM[k][1]);
+    b.append(sw, document.createTextNode(FAM[k][0]));
+    b.onclick = () => {
+      if (state.hidden.has(k)) state.hidden.delete(k); else state.hidden.add(k);
+      b.setAttribute("aria-pressed", state.hidden.has(k) ? "false" : "true");
+      requestRender(false);
+    };
+    box.append(b);
+  }
+}
+/* base density: one slider, 薄い on the left, 濃い on the right, middle by default.
+   The last position is remembered on this device. */
+function setBase(t, remember) {
+  state.baseT = Math.min(1, Math.max(0, t));
+  $("baseRange").value = Math.round(state.baseT * 100);
+  $("baseVal").textContent = `灰 ${Math.round((1 - baseGray(state.baseT)) * 100)}%`;
+  if (remember) { try { localStorage.setItem("sen.baseT", String(state.baseT)); } catch (e) { /* private mode */ } }
+  requestRender(false);
+}
+$("baseRange").oninput = (e) => setBase(e.target.value / 100, true);
+$("moreBtn").onclick = () => {
+  const d = $("detail"), open = d.hidden;
+  d.hidden = !open; $("moreBtn").setAttribute("aria-expanded", String(open));
+  $("moreBtn").textContent = open ? "色別表示と図面情報 ▴" : "色別表示と図面情報 ▾";
+  requestAnimationFrame(() => { resize(); requestRender(false); });
+};
+let toastTimer = 0;
+function toast(msg, err) {
+  const t = $("toast"); t.textContent = msg; t.className = "hud toast" + (err ? " err" : ""); t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), err ? 6000 : 2500);
+}
+
+/* A set of drawings (several .sen files, or everything the converter just made).
+   ◀ ▶ and the list in the top bar switch between them; pages inside a drawing use the pager. */
+state.set = [];       // [{ name, bytes?: Uint8Array, file?: File, password? }]
+state.setIdx = 0;
+async function openFile(file) { return openFiles(file ? [file] : []); }
+async function openFiles(files) {
+  files = [...files].filter(Boolean);
+  if (!files.length) return;
+  files.sort((a, b) => a.name.localeCompare(b.name, "ja", { numeric: true }));
+  state.userOpened = true;
+  await openSet(files.map((f) => ({ name: f.name, file: f })), 0);
+}
+async function openSet(items, index) {
+  state.set = items; state.setIdx = -1;
+  buildFileSw();
+  await showSetItem(index);
+}
+async function showSetItem(k) {
+  const it = state.set[k];
+  if (!it) return;
+  try {
+    const buf = it.bytes || new Uint8Array(await it.file.arrayBuffer());
+    const ok = await openBytes(buf, it.name, false, it.password);
+    if (ok) {
+      state.setIdx = k;
+      toast(state.set.length > 1 ? `${k + 1} / ${state.set.length}：${it.name}（${fmtMs(state.doc.timing.total)}）` : `開きました（${fmtMs(state.doc.timing.total)}）`);
+    }
+  } catch (e) {
+    toast(`${it.name}：` + (e instanceof UserError ? e.message : "開けませんでした。ファイルが壊れていないか確認してください。"), true);
+    console.error(e);
+  }
+  syncFileSw();
+}
+function buildFileSw() {
+  const sel = $("fSel"); sel.replaceChildren();
+  state.set.forEach((it, i) => sel.add(new Option(`${i + 1}/${state.set.length}  ${it.name.replace(/\.sen$/i, "")}`, String(i))));
+  $("fileSw").hidden = state.set.length < 2;
+}
+function syncFileSw() {
+  const n = state.set.length, k = state.setIdx;
+  $("fileSw").hidden = n < 2;
+  if (n < 2) return;
+  $("fSel").value = String(k);
+  $("fPrev").disabled = k <= 0; $("fNext").disabled = k >= n - 1;
+}
+$("fPrev").onclick = () => showSetItem(state.setIdx - 1);
+$("fNext").onclick = () => showSetItem(state.setIdx + 1);
+$("fSel").onchange = (e) => showSetItem(+e.target.value);
+$("fileInput").onchange = (e) => { openFiles(e.target.files); e.target.value = ""; };
+
+/* gestures */
+const ptrs = new Map();
+let tap = { t: 0, x: 0, y: 0 }, downAt = null;
+const local = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+cv.addEventListener("pointerdown", (e) => {
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+  const p = local(e);
+  if (rec.tool === "ink" && state.doc && !state.crop) {
+    if (rec.ink.cur && rec.ink.cur.type === "pen" && e.pointerType === "touch") return;     // palm while the pen writes
+    if (rec.ink.cur && rec.ink.cur.type === "touch" && e.pointerType === "touch") {
+      ptrs.set(rec.ink.pid, rec.ink.cur.last);           // a second finger: that was a pinch, not a stroke
+      rec.ink.cur = null; rec.ink.pid = null; renderOverlay();
+    } else if (inkStart(e, p)) return;
+  }
+  ptrs.set(e.pointerId, p);
+  downAt = ptrs.size === 1 ? { ...p, t: performance.now() } : null;
+  if (state.crop && ptrs.size === 1) {
+    const v = state.view, x = (p.x - v.tx) / v.s, y = (p.y - v.ty) / v.s;
+    state.crop.dragging = true; state.crop.rect = [x, y, x, y];
+  } else if (state.crop) state.crop.dragging = false;
+});
+cv.addEventListener("pointermove", (e) => {
+  if (rec.ink.cur && e.pointerId === rec.ink.pid) { inkMove(e); return; }
+  const prev = ptrs.get(e.pointerId); if (!prev) return;
+  const p = local(e);
+  if (state.crop && state.crop.dragging && ptrs.size === 1) {
+    const v = state.view, [W, H] = state.doc.head.page;
+    state.crop.rect[2] = Math.max(0, Math.min(W, (p.x - v.tx) / v.s)); state.crop.rect[3] = Math.max(0, Math.min(H, (p.y - v.ty) / v.s));
+    ptrs.set(e.pointerId, p);
+    const r = state.crop.rect;
+    $("cropOk").disabled = Math.abs(r[2] - r[0]) * v.s < 12 || Math.abs(r[3] - r[1]) * v.s < 12;
+    renderOverlay();
+    return;
+  }
+  if (ptrs.size === 1) {
+    state.view.tx += p.x - prev.x; state.view.ty += p.y - prev.y;
+  } else {
+    const ids = [...ptrs.keys()].slice(0, 2);
+    const other = ptrs.get(ids[0] === e.pointerId ? ids[1] : ids[0]);
+    if (other) {
+      const m0 = { x: (prev.x + other.x) / 2, y: (prev.y + other.y) / 2 }, d0 = Math.hypot(prev.x - other.x, prev.y - other.y);
+      const m1 = { x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 }, d1 = Math.hypot(p.x - other.x, p.y - other.y);
+      state.view.tx += m1.x - m0.x; state.view.ty += m1.y - m0.y;
+      if (d0 > 0) zoomAt(d1 / d0, m1.x, m1.y);
+    }
+  }
+  ptrs.set(e.pointerId, p);
+  requestRender(true);
+});
+const endPtr = (e) => {
+  if (rec.ink.cur && e.pointerId === rec.ink.pid) { inkEnd(); return; }
+  const p = ptrs.get(e.pointerId);
+  ptrs.delete(e.pointerId);
+  if (state.crop) { if (ptrs.size === 0) state.crop.dragging = false; return; }
+  if (rec.tool === "ink") return;
+  if (meas.on) { if (p && downAt && ptrs.size === 0 && Math.hypot(p.x - downAt.x, p.y - downAt.y) < 10) measTap(p.x, p.y); return; }
+  if (p && downAt && ptrs.size === 0 && rec.tool && Math.hypot(p.x - downAt.x, p.y - downAt.y) < 10) { placeAt(p.x, p.y); return; }
+  if (p && downAt && ptrs.size === 0 && !rec.tool && Math.hypot(p.x - downAt.x, p.y - downAt.y) < 8 && performance.now() - downAt.t < 400) {
+    const hit = inkHit(p.x, p.y);
+    if (hit) { openCard(hit, false); tap.t = 0; return; }
+  }
+  if (p && downAt && ptrs.size === 0 && Math.hypot(p.x - downAt.x, p.y - downAt.y) < 8 && performance.now() - downAt.t < 300) {
+    const now = performance.now();
+    if (now - tap.t < 320 && Math.hypot(p.x - tap.x, p.y - tap.y) < 30) { zoomAt(2.5, p.x, p.y); requestRender(true); tap.t = 0; }
+    else tap = { t: now, x: p.x, y: p.y };
+  }
+};
+cv.addEventListener("pointerup", endPtr);
+cv.addEventListener("pointercancel", endPtr);
+cv.addEventListener("contextmenu", (e) => { if (rec.tool === "ink") e.preventDefault(); });
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const p = local(e);
+  const k = e.deltaMode === 1 ? 16 : 1;
+  zoomAt(Math.exp(-e.deltaY * k * (e.ctrlKey ? 0.01 : 0.0015)), p.x, p.y);
+  requestRender(true);
+}, { passive: false });
+$("zoomIn").onclick = () => { zoomAt(2, state.cssW / 2, state.cssH / 2); requestRender(false); };
+$("zoomOut").onclick = () => { zoomAt(0.5, state.cssW / 2, state.cssH / 2); requestRender(false); };
+$("zoomFit").onclick = () => { fitView(); requestRender(false); };
+
+/* pages */
+$("pgPrev").onclick = () => gotoPage(state.page - 1);
+$("pgNext").onclick = () => gotoPage(state.page + 1);
+$("pgSel").onchange = (e) => gotoPage(+e.target.value);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (!$("recBig").hidden) { $("recBig").hidden = true; return; }
+    if (!$("repDlg").hidden) { $("repDlg").hidden = true; return; }
+    if (meas.on) { if (meas.calib) endCalib(); else if (meas.pts.length) $("measClear").click(); else setMeasure(false); return; }
+    if (!$("cmpPick").hidden) { $("cmpPick").hidden = true; return; }
+    if (cmp.on) { endCompare(); return; }
+    if (state.crop) { endCrop(null); return; }
+    if (!$("recCard").hidden) { closeCard(); return; }
+    if (rec.tool) { if (rec.tool === "ink") finishInk(); rec.tool = null; syncTools(); return; }
+  }
+  if (e.target.closest && e.target.closest("input, select, textarea")) return;
+  if (e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+    if (state.set.length > 1) showSetItem(state.setIdx + (e.key === "ArrowRight" ? 1 : -1));
+    e.preventDefault(); return;
+  }
+  if (e.key === "ArrowRight" || e.key === "PageDown") { gotoPage(state.page + 1); e.preventDefault(); }
+  if (e.key === "ArrowLeft" || e.key === "PageUp") { gotoPage(state.page - 1); e.preventDefault(); }
+});
+
+/* drag and drop (desktop) */
+stage.addEventListener("dragover", (e) => { e.preventDefault(); $("dropHint").hidden = false; });
+stage.addEventListener("dragleave", () => { $("dropHint").hidden = true; });
+stage.addEventListener("drop", (e) => { e.preventDefault(); $("dropHint").hidden = true; openFiles(e.dataTransfer.files); });
+
+new ResizeObserver(() => {
+  const keep = state.doc && state.rendered && Math.abs(state.view.s - state.fitS) < 1e-9;
+  resize();
+  if (!state.doc) return;
+  if (keep || !state.rendered) fitView();
+  else { state.fitS = fitScale(); clampView(); }     // turned the iPad while zoomed in: keep the zoom, stay on the sheet
+  render(); updateScale();
+}).observe(stage);
+
+/* =====================================================================
+   Field records (現場記録): marks, text, voice and photos on their own layer.
+   Stored in this browser (IndexedDB), never inside the .sen drawing. Records are filed under
+   the drawing name without its date stamp plus the page, at positions relative to the whole
+   sheet, so they come back on a newer version of the same drawing (or the A3 / A1 edition).
+   ===================================================================== */
+const REC_COLORS = [
+  { name: "赤", c: "#e5332a" }, { name: "橙", c: "#ee8a00" }, { name: "緑", c: "#1f9d55" },
+  { name: "青", c: "#1f6fe0" }, { name: "紫", c: "#8e3bb5" },
+];
+const KIND_NAME = { mark: "マーク", text: "文字", ink: "手書き", voice: "音声", photo: "写真" };
+const TEXT_ZOOM = 2;                  // text records show their words at this zoom (× whole sheet) and above
+const ICON = {
+  mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>',
+  text: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M8 19h8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
+  voice: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="currentColor"/></svg>',
+  ink: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-4 5-1 7-3s1-6 4-6 2 5 4 5 2-2 3-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 21h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".5"/></svg>',
+};
+const INK_WIDTHS = [{ name: "細", px: 2 }, { name: "中", px: 4 }, { name: "太", px: 8 }];   // screen px at the zoom it was drawn
+const rec = { on: false, tool: null, color: 0, list: [], key: "", page: "", show: true, openId: null, draft: null, recorder: null, urls: [],
+  ink: { strokes: [], cur: null, pid: null, w: 1 }, penSeen: false, inkPaths: new Map() };
+
+/* ---- which drawing and page the records belong to ---- */
+function drawingKey(src) {
+  let n = String(src || "").replace(/\.(pdf|sen)$/i, "").trim();
+  n = n.replace(/[\s_\-－＿]*[(（]\d+[)）]$/, "");                          // "…(2)" copies
+  n = n.replace(/[\s_\-－＿]*(rev\.?|ver\.?|[rv])\s*\d+[a-z]?$/i, "");     // revision marks
+  n = n.replace(/[\s_\-－＿]*\d{6,8}$/, "");                               // date stamps 261002 / 20261002
+  return n.trim() || String(src || "");
+}
+function pageKey(doc, index) {
+  const h = doc.head;
+  return h.label ? "L:" + h.label : "P:" + (h.n || index + 1);
+}
+function sheetOf(doc) {
+  const h = doc.head, s = h.sheet;
+  return s ? { W: s[0], H: s[1], x0: s[2], y0: s[3] } : { W: h.page[0], H: h.page[1], x0: 0, y0: 0 };
+}
+const toUV = (x, y) => { const s = sheetOf(state.doc); return [(x + s.x0) / s.W, (y + s.y0) / s.H]; };
+const fromUV = (u, v) => { const s = sheetOf(state.doc); return [u * s.W - s.x0, v * s.H - s.y0]; };
+
+/* ---- storage: IndexedDB, or memory when the browser refuses it ---- */
+const memStore = { records: new Map(), media: new Map() };
+let dbPromise = null, dbWarned = false;
+function openDb() {
+  if (!dbPromise) dbPromise = new Promise((res) => {
+    try {
+      const r = indexedDB.open("sen-field-records", 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore("records", { keyPath: "id" }).createIndex("key", "key");
+        d.createObjectStore("media", { keyPath: "id" });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = r.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return dbPromise;
+}
+const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function os(name, mode) {
+  const d = await openDb();
+  if (!d) {
+    if (!dbWarned) { dbWarned = true; toast("この環境では記録を保存できません。ページを閉じると記録は消えます。", true); }
+    return null;
+  }
+  return d.transaction(name, mode).objectStore(name);
+}
+async function recAll(key) {
+  const s = await os("records", "readonly");
+  return s ? idbReq(s.index("key").getAll(key)) : [...memStore.records.values()].filter((r) => r.key === key);
+}
+async function recPut(r) { const s = await os("records", "readwrite"); if (s) await idbReq(s.put(r)); else memStore.records.set(r.id, r); }
+async function recDel(id) { const s = await os("records", "readwrite"); if (s) await idbReq(s.delete(id)); else memStore.records.delete(id); }
+// media as ArrayBuffer + type: older Safari versions lose Blobs stored in IndexedDB
+async function mediaPut(id, blob) {
+  const v = { id, mime: blob.type, data: await blob.arrayBuffer() };
+  const s = await os("media", "readwrite"); if (s) await idbReq(s.put(v)); else memStore.media.set(id, v);
+}
+async function mediaGet(id) {
+  const s = await os("media", "readonly");
+  const v = s ? await idbReq(s.get(id)) : memStore.media.get(id);
+  return v ? new Blob([v.data], { type: v.mime }) : null;
+}
+async function mediaDel(id) { const s = await os("media", "readwrite"); if (s) await idbReq(s.delete(id)); else memStore.media.delete(id); }
+const newId = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+
+/* ---- load the records of the page on screen ---- */
+async function recLoad() {
+  if (!state.doc || !state.file) return;
+  rec.key = drawingKey((state.file.meta && state.file.meta.src) || state.file.info.name);
+  rec.page = pageKey(state.doc, state.page);
+  if (meas.on) { meas.pts = []; meas.closed = false; meas.calib = null; $("measCal").hidden = true; loadScale(); updateMeasUI(); }
+  const src = (state.file.meta && state.file.meta.src) || state.file.info.name;
+  const want = rec.key + "|" + rec.page;
+  const all = await recAll(rec.key);
+  if (rec.key + "|" + rec.page !== want) return;          // the page changed meanwhile
+  rec.all = all;
+  rec.list = all.filter((r) => r.page === rec.page).map((r) => ({ ...r, old: r.src !== src }));
+  rec.list.sort((a, b) => a.created - b.created);
+  rec.inkPaths = new Map();
+  closeCard();
+  renderOverlay();
+  updateRecPanel();
+}
+
+/* ---- the overlay: markers, text notes, crop box ---- */
+function renderOverlay() {
+  const layer = $("recLayer");
+  if (!state.doc) { layer.replaceChildren(); return; }
+  const v = state.view, [W, H] = state.doc.head.page;
+  const frag = document.createDocumentFragment();
+  const ink = inkLayer(v);
+  if (ink) frag.append(ink);
+  if (typeof meas !== "undefined" && meas.on) measLayer(v, frag);
+  if (rec.show) {
+    const zoomed = v.s / state.fitS >= TEXT_ZOOM - 1e-6;
+    for (const r of rec.list) {
+      if (r.kind === "ink") continue;
+      const [x, y] = fromUV(r.u, r.v);
+      if (x < 0 || y < 0 || x > W || y > H) continue;
+      const sx = v.tx + x * v.s, sy = v.ty + y * v.s;
+      if (sx < -240 || sy < -60 || sx > state.cssW + 60 || sy > state.cssH + 240) continue;
+      const el = document.createElement("button");
+      el.type = "button"; el.dataset.id = r.id;
+      el.style.setProperty("--rc", REC_COLORS[r.color] ? REC_COLORS[r.color].c : REC_COLORS[0].c);
+      el.style.setProperty("--x", sx + "px"); el.style.setProperty("--y", sy + "px");
+      if (r.kind === "text" && zoomed && r.text) {
+        el.className = "rec rec-note" + (r.old ? " old" : "");
+        el.textContent = r.text;
+      } else {
+        el.className = "rec rec-pin" + (r.old ? " old" : "") + (r.id === rec.openId ? " sel" : "");
+        el.innerHTML = ICON[r.kind] || ICON.mark;
+      }
+      el.title = `${KIND_NAME[r.kind]}（${REC_COLORS[r.color].name}）${r.old ? "・旧版" : ""}`;
+      el.setAttribute("aria-label", el.title + (r.text ? "：" + r.text : ""));
+      frag.append(el);
+    }
+  }
+  if (typeof cmp !== "undefined" && cmp.on && cmp.res && cmp.ri >= 0) {
+    const [x0, y0, x1, y1] = cmp.res.regions[cmp.ri], pad = 6;
+    const b = document.createElement("div"); b.className = "cmpbox";
+    b.style.left = v.tx + x0 * v.s - pad + "px"; b.style.top = v.ty + y0 * v.s - pad + "px";
+    b.style.width = (x1 - x0) * v.s + 2 * pad + "px"; b.style.height = (y1 - y0) * v.s + 2 * pad + "px";
+    frag.append(b);
+  }
+  if (state.crop && state.crop.rect) {
+    const [x0, y0, x1, y1] = state.crop.rect;
+    const b = document.createElement("div");
+    b.className = "cropbox";
+    b.style.left = v.tx + Math.min(x0, x1) * v.s + "px"; b.style.top = v.ty + Math.min(y0, y1) * v.s + "px";
+    b.style.width = Math.abs(x1 - x0) * v.s + "px"; b.style.height = Math.abs(y1 - y0) * v.s + "px";
+    frag.append(b);
+  }
+  layer.replaceChildren(frag);
+}
+
+/* ---- handwriting: strokes kept relative to the whole sheet, drawn as SVG over the canvas ---- */
+const SVGNS = "http://www.w3.org/2000/svg";
+function inkPathsOf(r) {                     // page coordinates of a saved handwriting record (cached per page view)
+  let c = rec.inkPaths.get(r.id);
+  if (c) return c;
+  const sh = sheetOf(state.doc);
+  const strokes = (r.strokes || []).map((k) => {
+    let d = "";
+    for (let i = 0; i + 1 < k.p.length; i += 2) {
+      const x = k.p[i] * sh.W - sh.x0, y = k.p[i + 1] * sh.H - sh.y0;
+      d += (i ? "L" : "M") + x.toFixed(2) + " " + y.toFixed(2);
+    }
+    return { d, w: k.w * sh.W };
+  });
+  const [x0, y0] = fromUV(r.bb[0], r.bb[1]), [x1, y1] = fromUV(r.bb[2], r.bb[3]);
+  c = { strokes, bb: [x0, y0, x1, y1] };
+  rec.inkPaths.set(r.id, c);
+  return c;
+}
+function inkD(pts) { let d = ""; for (let i = 0; i + 1 < pts.length; i += 2) d += (i ? "L" : "M") + pts[i].toFixed(2) + " " + pts[i + 1].toFixed(2); return d; }
+function inkLayer(v) {
+  const saved = rec.show ? rec.list.filter((r) => r.kind === "ink" && r.bb) : [];
+  const draft = rec.ink.strokes.length || rec.ink.cur;
+  if (!saved.length && !draft) return null;
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("class", "inklayer"); svg.setAttribute("width", state.cssW); svg.setAttribute("height", state.cssH);
+  const g = document.createElementNS(SVGNS, "g");
+  g.setAttribute("transform", `matrix(${v.s} 0 0 ${v.s} ${v.tx} ${v.ty})`);
+  g.setAttribute("fill", "none"); g.setAttribute("stroke-linecap", "round"); g.setAttribute("stroke-linejoin", "round");
+  const minW = 1.2 / v.s;
+  const vx0 = -v.tx / v.s, vy0 = -v.ty / v.s, vx1 = (state.cssW - v.tx) / v.s, vy1 = (state.cssH - v.ty) / v.s;
+  const path = (d, w, color, extra) => {
+    const e = document.createElementNS(SVGNS, "path");
+    e.setAttribute("d", d); e.setAttribute("stroke", color); e.setAttribute("stroke-width", Math.max(w, minW));
+    if (extra) for (const k in extra) e.setAttribute(k, extra[k]);
+    g.append(e); return e;
+  };
+  for (const r of saved) {
+    const c = inkPathsOf(r), [x0, y0, x1, y1] = c.bb;
+    if (x1 < vx0 || x0 > vx1 || y1 < vy0 || y0 > vy1) continue;
+    const color = (REC_COLORS[r.color] || REC_COLORS[0]).c;
+    if (r.id === rec.openId) for (const k of c.strokes) path(k.d, k.w + 8 / v.s, "#1c5daa", { opacity: 0.3 });
+    for (const k of c.strokes) path(k.d, k.w, color, r.old ? { opacity: 0.5 } : null);
+  }
+  const dc = REC_COLORS[rec.color].c;
+  for (const k of rec.ink.strokes) path(inkD(k.p), k.w, dc);
+  if (rec.ink.cur) path(inkD(rec.ink.cur.p), rec.ink.cur.w, dc, { id: "inkLive" });
+  svg.append(g);
+  return svg;
+}
+function inkCanDraw(e) {
+  if (e.pointerType === "pen") { rec.penSeen = true; return true; }
+  if (e.pointerType === "mouse") return e.button === 0;
+  return !rec.penSeen && ptrs.size === 0 && !rec.ink.cur;     // a finger draws until a pen has been used here
+}
+function inkStart(e, p) {
+  if (!inkCanDraw(e)) return false;
+  const v = state.view;
+  rec.ink.cur = { w: INK_WIDTHS[rec.ink.w].px / v.s, p: [(p.x - v.tx) / v.s, (p.y - v.ty) / v.s], type: e.pointerType, last: p };
+  rec.ink.pid = e.pointerId;
+  renderOverlay();
+  return true;
+}
+function inkMove(e) {
+  const c = rec.ink.cur, v = state.view;
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+  for (const ev of evs.length ? evs : [e]) {
+    const p = local(ev);
+    if (Math.hypot(p.x - c.last.x, p.y - c.last.y) < 1.5) continue;
+    c.last = p; c.p.push((p.x - v.tx) / v.s, (p.y - v.ty) / v.s);
+  }
+  const live = document.getElementById("inkLive");
+  if (live) live.setAttribute("d", inkD(c.p)); else renderOverlay();
+}
+function simplify(pts, tol) {               // Ramer-Douglas-Peucker on a flat [x, y, x, y, ...] list
+  const n = pts.length / 2;
+  if (n <= 2) return pts;
+  const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
+  const stack = [[0, n - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const ax = pts[2 * a], ay = pts[2 * a + 1], bx = pts[2 * b], by = pts[2 * b + 1], L = Math.hypot(bx - ax, by - ay) || 1e-9;
+    let best = -1, bd = tol;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((bx - ax) * (ay - pts[2 * i + 1]) - (ax - pts[2 * i]) * (by - ay)) / L;
+      if (d > bd) { bd = d; best = i; }
+    }
+    if (best > 0) { keep[best] = 1; stack.push([a, best], [best, b]); }
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[2 * i], pts[2 * i + 1]);
+  return out;
+}
+function inkEnd() {
+  const c = rec.ink.cur; rec.ink.cur = null; rec.ink.pid = null;
+  if (!c) return;
+  if (c.p.length === 2) c.p.push(c.p[0] + 0.01 / state.view.s, c.p[1]);   // a tap leaves a dot
+  rec.ink.strokes.push({ w: c.w, p: simplify(c.p, 0.4 / state.view.s) });
+  syncInk(); renderOverlay();
+}
+function syncInk() {
+  const n = rec.ink.strokes.length;
+  $("inkUndo").disabled = !n; $("inkClear").disabled = !n;
+  $("inkDone").textContent = n ? "完了" : "終わる";
+  for (const b of document.querySelectorAll("#recTools [data-inkw]")) b.setAttribute("aria-pressed", String(+b.dataset.inkw === rec.ink.w));
+}
+async function finishInk() {
+  const list = rec.ink.strokes;
+  rec.ink.strokes = []; rec.ink.cur = null; rec.ink.pid = null;
+  if (!list.length || !state.doc) { renderOverlay(); return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const k of list) for (let i = 0; i + 1 < k.p.length; i += 2) {
+    const x = k.p[i], y = k.p[i + 1], h = k.w / 2;
+    if (x - h < x0) x0 = x - h; if (y - h < y0) y0 = y - h; if (x + h > x1) x1 = x + h; if (y + h > y1) y1 = y + h;
+  }
+  const sh = sheetOf(state.doc), U = (x) => +((x + sh.x0) / sh.W).toFixed(6), V = (y) => +((y + sh.y0) / sh.H).toFixed(6);
+  const strokes = list.map((k) => ({ w: +(k.w / sh.W).toPrecision(4), p: k.p.map((val, i) => (i % 2 ? V(val) : U(val))) }));
+  const [u, vv] = toUV((x0 + x1) / 2, (y0 + y1) / 2);
+  await saveRecord({
+    id: newId(), key: rec.key, page: rec.page, u, v: vv, kind: "ink", color: rec.color, text: "",
+    strokes, bb: [U(x0), V(y0), U(x1), V(y1)], created: Date.now(), updated: Date.now(),
+    src: (state.file.meta && state.file.meta.src) || state.file.info.name, pageLabel: state.doc.head.label || null,
+  });
+  toast("手書きを保存しました。");
+}
+function inkHit(px, py) {                   // the handwriting record under a tap, newest first
+  if (!rec.show) return null;
+  const v = state.view;
+  for (const r of rec.list.slice().reverse()) {
+    if (r.kind !== "ink" || !r.bb) continue;
+    const c = inkPathsOf(r);
+    const tol = 10 / v.s, x = (px - v.tx) / v.s, y = (py - v.ty) / v.s;
+    if (x < c.bb[0] - tol || x > c.bb[2] + tol || y < c.bb[1] - tol || y > c.bb[3] + tol) continue;
+    const sh = sheetOf(state.doc);
+    for (const k of r.strokes) {
+      const t = Math.max(tol, (k.w * sh.W) / 2 + 4 / v.s);
+      for (let i = 0; i + 1 < k.p.length; i += 2) {
+        const ax = k.p[i] * sh.W - sh.x0, ay = k.p[i + 1] * sh.H - sh.y0;
+        const bx = i + 3 < k.p.length ? k.p[i + 2] * sh.W - sh.x0 : ax, by = i + 3 < k.p.length ? k.p[i + 3] * sh.H - sh.y0 : ay;
+        const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+        const tt = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0;
+        if (Math.hypot(x - ax - tt * dx, y - ay - tt * dy) <= t) return r;
+      }
+    }
+  }
+  return null;
+}
+
+/* ---- side panel ---- */
+function updateRecPanel() {
+  const n = rec.list.length, olds = rec.list.filter((r) => r.old).length;
+  const allN = rec.all ? rec.all.length : 0;
+  $("recCount").textContent = n ? `このページ ${n} 件` + (allN > n ? `・図面全体 ${allN} 件` : "") : allN ? `図面全体 ${allN} 件` : "";
+  const ul = $("recList");
+  ul.replaceChildren();
+  if (!n) {
+    const li = document.createElement("li"); li.className = "rec-empty";
+    li.textContent = "このページの記録はまだありません。上の「現場記録」を押して、マーク・文字・手書き・音声・写真を付けられます。";
+    ul.append(li);
+  }
+  for (const r of rec.list.slice().reverse()) {
+    const li = document.createElement("li");
+    const b = document.createElement("button"); b.type = "button"; b.dataset.id = r.id;
+    const dot = document.createElement("i"); dot.style.background = REC_COLORS[r.color].c;
+    const kind = document.createElement("span"); kind.className = "k"; kind.textContent = KIND_NAME[r.kind];
+    const txt = document.createElement("span"); txt.className = "t"; txt.textContent = r.text || (r.kind === "voice" ? fmtDur(r.dur) : r.kind === "photo" ? "（写真）" : "");
+    const when = document.createElement("span"); when.className = "w"; when.textContent = fmtWhen(r.created) + (r.old ? "・旧版" : "");
+    b.append(dot, kind, txt, when); li.append(b); ul.append(li);
+  }
+  $("recOlder").hidden = !olds;
+  $("recOlder").textContent = olds ? `点線の枠は、以前の版の図面で付けた記録です（${olds} 件）。` : "";
+}
+const fmtWhen = (t) => { const d = new Date(t), p = (v) => String(v).padStart(2, "0"); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fmtDur = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "");
+
+/* ---- record mode, tools, colours ---- */
+function setRecMode(on) {
+  if (!on && rec.tool === "ink") finishInk();
+  if (on && meas.on) setMeasure(false);
+  rec.on = on; rec.tool = null;
+  $("recBtn").setAttribute("aria-pressed", String(on));
+  $("recTools").hidden = !on;
+  syncTools();
+  if (on && !rec.show) { rec.show = true; $("recShow").checked = true; renderOverlay(); }
+}
+function syncTools() {
+  for (const b of document.querySelectorAll("#recTools [data-tool]")) b.setAttribute("aria-pressed", String(b.dataset.tool === rec.tool));
+  for (const b of document.querySelectorAll("#recTools [data-color]")) b.setAttribute("aria-pressed", String(+b.dataset.color === rec.color));
+  stage.classList.toggle("placing", !!rec.tool && rec.tool !== "ink");
+  stage.classList.toggle("inking", rec.tool === "ink");
+  $("inkOpts").hidden = rec.tool !== "ink";
+  if (rec.tool === "ink") syncInk();
+}
+function chooseTool(k) {
+  if (meas.on) setMeasure(false);
+  if (rec.tool === "ink" && k !== "ink") finishInk();
+  rec.tool = rec.tool === k ? null : k; syncTools();
+  if (rec.tool === "ink") toast(rec.penSeen ? "手書き：ペンで書きます。指で図面を動かせます。" : "手書き：なぞって書きます。2本指（マウスは右ドラッグ）で移動。書き終えたら「完了」。");
+  else if (rec.tool) toast(`${KIND_NAME[k]}：図面上の位置をタップしてください`);
+}
+function buildTools() {
+  const box = $("recTools");
+  for (const k of ["mark", "text", "ink", "voice", "photo"]) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.tool = k;
+    b.innerHTML = ICON[k] + `<span>${KIND_NAME[k]}</span>`;
+    b.onclick = () => chooseTool(k);
+    box.append(b);
+  }
+  const sw = document.createElement("div"); sw.className = "rt-colors";
+  REC_COLORS.forEach((c, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.color = i;
+    b.style.setProperty("--rc", c.c); b.setAttribute("aria-label", c.name); b.title = c.name;
+    b.onclick = async () => {
+      if (rec.tool === "ink" && rec.ink.strokes.length && i !== rec.color) await finishInk();   // one colour per handwriting record
+      rec.color = i; syncTools(); renderOverlay();
+    };
+    sw.append(b);
+  });
+  box.append(sw);
+  // handwriting options: pen width, undo, clear, done
+  const ink = document.createElement("div"); ink.className = "rt-ink"; ink.id = "inkOpts"; ink.hidden = true;
+  const ws = document.createElement("div"); ws.className = "rt-widths";
+  INK_WIDTHS.forEach((w, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.inkw = i; b.title = `線の太さ：${w.name}`; b.setAttribute("aria-label", b.title);
+    b.innerHTML = `<i style="width:${w.px + 2}px;height:${w.px + 2}px"></i>`;
+    b.onclick = () => { rec.ink.w = i; syncInk(); };
+    ws.append(b);
+  });
+  const mk = (id, text, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.id = id; b.className = "btn " + cls; b.textContent = text; b.onclick = fn; return b; };
+  ink.append(ws,
+    mk("inkUndo", "1つ戻す", "", () => { rec.ink.strokes.pop(); syncInk(); renderOverlay(); }),
+    mk("inkClear", "全部消す", "", () => { rec.ink.strokes = []; syncInk(); renderOverlay(); }),
+    mk("inkDone", "完了", "primary", async () => { await finishInk(); rec.tool = null; syncTools(); }));
+  box.append(ink);
+}
+
+/* ---- placing a record where the drawing was tapped ---- */
+async function placeAt(px, py) {
+  const v = state.view, x = (px - v.tx) / v.s, y = (py - v.ty) / v.s;
+  const [W, H] = state.doc.head.page;
+  if (x < 0 || y < 0 || x > W || y > H) { toast("図面の外には記録を付けられません。", true); return; }
+  const kind = rec.tool;
+  rec.tool = null; syncTools();
+  const [u, vv] = toUV(x, y);
+  const base = {
+    id: newId(), key: rec.key, page: rec.page, u, v: vv, kind, color: rec.color, text: "",
+    created: Date.now(), updated: Date.now(),
+    src: (state.file.meta && state.file.meta.src) || state.file.info.name,
+    pageLabel: state.doc.head.label || null,
+  };
+  if (kind === "mark") { await saveRecord(base); toast("マークを付けました。"); return; }
+  rec.draft = base;
+  if (kind === "photo") { $("recPhotoIn").click(); return; }
+  openCard(base, true);
+}
+async function saveRecord(r, media) {
+  if (media) { r.media = r.id; r.mime = media.type; await mediaPut(r.id, media); }
+  const { old, ...plain } = r;
+  plain.updated = Date.now();
+  await recPut(plain);
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
+  await recLoad();
+}
+
+/* ---- photo: shrink to 2048 px on the long side before storing ---- */
+async function shrinkPhoto(file) {
+  let bm;
+  try { bm = await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) { bm = await createImageBitmap(file); }
+  const k = Math.min(1, 2048 / Math.max(bm.width, bm.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+  c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob((b) => res(b || file), "image/jpeg", 0.85));
+}
+
+/* ---- the record card ---- */
+function revokeUrls() { for (const u of rec.urls) URL.revokeObjectURL(u); rec.urls = []; }
+function closeCard() {
+  stopRecording(true);
+  revokeUrls();
+  rec.openId = null; rec.draft = null;
+  $("recCard").hidden = true;
+  renderOverlay();
+}
+async function openCard(r, isNew) {
+  revokeUrls();
+  rec.openId = isNew ? null : r.id;
+  const card = $("recCard");
+  card.replaceChildren();
+  let color = r.color, pending = null, durS = r.dur || 0;
+  const head = document.createElement("div"); head.className = "rc-head";
+  const dot = document.createElement("i"); dot.style.background = REC_COLORS[color].c;
+  const title = document.createElement("b"); title.textContent = (isNew ? "新しい" : "") + KIND_NAME[r.kind];
+  const when = document.createElement("span"); when.className = "w"; when.textContent = isNew ? "" : fmtWhen(r.created);
+  head.append(dot, title, when);
+  if (r.old) { const o = document.createElement("span"); o.className = "badge"; o.textContent = "旧版"; o.title = `「${r.src}」で付けた記録`; head.append(o); }
+  const x = document.createElement("button"); x.type = "button"; x.className = "rc-x"; x.setAttribute("aria-label", "閉じる"); x.textContent = "×";
+  x.onclick = closeCard; head.append(x);
+  card.append(head);
+
+  const body = document.createElement("div"); body.className = "rc-body";
+  if (r.kind === "photo") {
+    const blob = r.media ? await mediaGet(r.media) : rec.draftMedia;
+    if (blob) {
+      const img = document.createElement("img"); const u = URL.createObjectURL(blob); rec.urls.push(u);
+      img.src = u; img.alt = "記録の写真"; img.onclick = () => { $("recBig").hidden = false; $("recBigImg").src = u; };
+      body.append(img);
+    }
+  }
+  if (r.kind === "voice") {
+    const row = document.createElement("div"); row.className = "rc-voice";
+    const audio = document.createElement("audio"); audio.controls = true;
+    if (r.media) { const blob = await mediaGet(r.media); if (blob) { const u = URL.createObjectURL(blob); rec.urls.push(u); audio.src = u; } }
+    else audio.hidden = true;
+    if (isNew) {
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn rec-start"; btn.textContent = "録音開始";
+      const t = document.createElement("span"); t.className = "w";
+      btn.onclick = async () => {
+        if (rec.recorder) { stopRecording(false); return; }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const types = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
+          const type = window.MediaRecorder && types.find((k) => MediaRecorder.isTypeSupported(k));
+          const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+          const chunks = [], t0 = performance.now();
+          mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+          mr.onstop = () => {
+            stream.getTracks().forEach((k) => k.stop());
+            if (rec.recorder && rec.recorder.discard) { rec.recorder = null; return; }
+            pending = new Blob(chunks, { type: mr.mimeType || type || "audio/webm" });
+            durS = (performance.now() - t0) / 1000;
+            const u = URL.createObjectURL(pending); rec.urls.push(u);
+            audio.src = u; audio.hidden = false;
+            btn.textContent = "録り直す"; t.textContent = fmtDur(durS); save.disabled = false;
+            clearInterval(rec.recorder && rec.recorder.timer); rec.recorder = null;
+          };
+          mr.start();
+          rec.recorder = { mr, timer: setInterval(() => { const s = (performance.now() - t0) / 1000; t.textContent = "録音中 " + fmtDur(s); if (s > 300) stopRecording(false); }, 250) };
+          btn.textContent = "録音停止"; save.disabled = true;
+        } catch (e) {
+          // A page shown inside another page (claude.ai shows it that way) is not given the microphone,
+          // whatever the browser's setting says. Say so, rather than send the user to the settings.
+          toast(window.self !== window.top
+            ? "この画面は埋め込み表示のため、録音は使えません（マイクを許可しても変わりません）。マーク・文字・手書き・写真は使えます。"
+            : "マイクを使えません。Safari の設定で、このサイトのマイクを許可してください。", true);
+        }
+      };
+      row.append(btn, t);
+    } else if (r.dur) {
+      const t = document.createElement("span"); t.className = "w"; t.textContent = fmtDur(r.dur); row.append(t);
+    }
+    row.append(audio);
+    body.append(row);
+  }
+  const ta = document.createElement("textarea");
+  ta.id = "recText"; ta.rows = r.kind === "text" ? 3 : 2;
+  ta.placeholder = r.kind === "text" ? "図面に表示する文字" : "メモ（任意）";
+  ta.value = r.text || "";
+  body.append(ta);
+  card.append(body);
+
+  const cols = document.createElement("div"); cols.className = "rc-colors";
+  REC_COLORS.forEach((c, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.style.setProperty("--rc", c.c);
+    b.setAttribute("aria-label", c.name); b.setAttribute("aria-pressed", String(i === color));
+    b.onclick = () => { color = i; dot.style.background = c.c; for (const k of cols.children) k.setAttribute("aria-pressed", String(k === b)); };
+    cols.append(b);
+  });
+  card.append(cols);
+
+  const act = document.createElement("div"); act.className = "rc-act";
+  if (!isNew) {
+    const del = document.createElement("button"); del.type = "button"; del.className = "btn danger"; del.textContent = "削除";
+    del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "本当に削除する"; return; }
+      await recDel(r.id); if (r.media) await mediaDel(r.media);
+      closeCard(); await recLoad(); toast("記録を削除しました。");
+    };
+    act.append(del);
+  }
+  const sp = document.createElement("span"); sp.style.flex = "1"; act.append(sp);
+  const save = document.createElement("button"); save.type = "button"; save.className = "btn primary"; save.textContent = "保存";
+  if (isNew && r.kind === "voice") save.disabled = true;
+  save.onclick = async () => {
+    const text = ta.value.trim();
+    if (r.kind === "text" && !text) { toast("文字を入力してください。", true); ta.focus(); return; }
+    const out = { ...r, color, text };
+    if (r.kind === "voice" && pending) out.dur = Math.round(durS * 10) / 10;
+    const media = r.kind === "voice" ? pending : isNew && r.kind === "photo" ? rec.draftMedia : null;
+    rec.draftMedia = null;
+    $("recCard").hidden = true;
+    await saveRecord(out, media);
+    toast(isNew ? `${KIND_NAME[r.kind]}を記録しました。` : "記録を更新しました。");
+  };
+  act.append(save);
+  card.append(act);
+  card.hidden = false;
+  renderOverlay();
+  if (r.kind === "text" && isNew) setTimeout(() => ta.focus(), 30);
+}
+function stopRecording(discard) {
+  if (!rec.recorder) return;
+  clearInterval(rec.recorder.timer);
+  rec.recorder.discard = discard;
+  try { rec.recorder.mr.stop(); } catch (e) { rec.recorder = null; }
+}
+function focusRecord(r) {
+  const [x, y] = fromUV(r.u, r.v), v = state.view;
+  if (r.kind === "ink" && r.bb) {
+    const [x0, y0] = fromUV(r.bb[0], r.bb[1]), [x1, y1] = fromUV(r.bb[2], r.bb[3]);
+    const fit = Math.min(state.cssW / ((x1 - x0) * 1.6 + 1e-6), state.cssH / ((y1 - y0) * 1.6 + 1e-6));
+    v.s = Math.max(state.fitS, Math.min(fit, maxScale(), FOCUS_PX_PER_MM / MM));
+  } else if (v.s < state.fitS * TEXT_ZOOM) v.s = state.fitS * TEXT_ZOOM;
+  v.tx = state.cssW / 2 - x * v.s; v.ty = state.cssH / 2 - y * v.s;
+  requestRender(false);
+  openCard(r, false);
+}
+
+/* ---- export / import (ZIP: records.json + media files) ---- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.path), crc = crc32(f.data), n = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, n, 4], [22, n, 4], [26, name.length, 2]].forEach(([o, v, s]) => (s === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true)));
+    parts.push(new Uint8Array(lh.buffer), name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, n, 4], [24, n, 4], [28, name.length, 2], [42, off, 4]].forEach(([o, v, s]) => (s === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true)));
+    cen.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + n;
+  }
+  const cs = cen.reduce((a, p) => a + p.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+async function unzip(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), out = new Map(), dec = new TextDecoder();
+  let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new UserError("ZIP ファイルではありません。");
+  let p = dv.getUint32(e + 16, true);
+  const count = dv.getUint16(e + 10, true);
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    let data = u8.subarray(ds, ds + csize);
+    if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    else if (method !== 0) throw new UserError("この ZIP の圧縮形式には対応していません。");
+    out.set(name, data);
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function exportRecords() {
+  const all = await recAll(rec.key);
+  if (!all.length) { toast("書き出す記録がありません。", true); return; }
+  const files = [], enc = new TextEncoder(), recs = [];
+  for (const r of all) {
+    const o = { ...r };
+    if (r.media) {
+      const blob = await mediaGet(r.media);
+      if (blob) {
+        const ext = (blob.type.split("/")[1] || "bin").split(";")[0].replace("jpeg", "jpg").replace("mp4", "m4a");
+        o.file = `media/${r.id}.${ext}`;
+        files.push({ path: o.file, data: new Uint8Array(await blob.arrayBuffer()) });
+      }
+    }
+    recs.push(o);
+  }
+  files.unshift({ path: "records.json", data: enc.encode(JSON.stringify({ format: "sen-records", version: 1, drawing: rec.key, exported: new Date().toISOString(), records: recs }, null, 1)) });
+  const d = new Date(), p = (v) => String(v).padStart(2, "0");
+  const name = `現場記録_${rec.key}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.zip`.replace(/[\\/:*?"<>|]/g, "_");
+  await saveFile(name, zipStore(files));
+}
+async function importRecords(file) {
+  const files = await unzip(new Uint8Array(await file.arrayBuffer()));
+  const j = files.get("records.json");
+  if (!j) throw new UserError("現場記録の書き出しファイルではありません（records.json がありません）。");
+  const doc = JSON.parse(new TextDecoder().decode(j));
+  if (doc.format !== "sen-records" || !Array.isArray(doc.records)) throw new UserError("現場記録の書き出しファイルではありません。");
+  let added = 0, updated = 0, here = 0;
+  const existing = new Map((await recAll(doc.drawing || rec.key)).map((r) => [r.id, r]));
+  for (const r of doc.records) {
+    if (!r || !r.id || !r.key || typeof r.u !== "number" || typeof r.v !== "number" || !KIND_NAME[r.kind]) continue;
+    const cur = existing.get(r.id) || (await recAll(r.key)).find((k) => k.id === r.id);
+    if (cur && (cur.updated || 0) >= (r.updated || 0)) continue;
+    const { file: fpath, old, ...plain } = r;
+    plain.color = Math.max(0, Math.min(REC_COLORS.length - 1, plain.color | 0));
+    if (fpath && files.get(fpath)) { await mediaPut(r.id, new Blob([files.get(fpath)], { type: r.mime || "" })); plain.media = r.id; }
+    await recPut(plain);
+    if (cur) updated++; else added++;
+    if (r.key === rec.key) here++;
+  }
+  await recLoad();
+  toast(`記録を読み込みました：新規 ${added} 件、更新 ${updated} 件` + (here !== added + updated ? `（この図面 ${here} 件）` : ""));
+}
+let downloadsCap;                                  // the Claude artifact host offers saving through this
+async function getDownloads() {
+  if (downloadsCap !== undefined) return downloadsCap;
+  downloadsCap = window.claude && window.claude.use ? await window.claude.use("downloads").catch(() => null) : null;
+  return downloadsCap;
+}
+async function saveFile(name, blob) {
+  if (EMBED && window.parent !== window) {        // inside the converter app: it knows how to save here
+    const data = new Uint8Array(await blob.arrayBuffer());
+    window.parent.postMessage({ type: "sen-save", name, data }, "*", [data.buffer]);
+    return true;
+  }
+  const dl = await getDownloads();
+  if (dl) {
+    try { await dl.save({ filename: name, data: blob }); return true; }
+    catch (err) { if (!err || err.code !== "declined") toast("保存できませんでした。" + (err && err.message ? `（${err.message}）` : ""), true); return false; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast(`「${name}」を保存しました。`);
+}
+
+/* =====================================================================
+   Report (報告書): the records of this drawing as an A4 PDF. Each sheet of the report is drawn on a
+   canvas (so Japanese text needs no embedded font) and stored in the PDF as a JPEG page.
+   ===================================================================== */
+const REP = { dpi: 170, W: 210, H: 297, margin: 14 };
+const repPx = (mm) => Math.round((mm * REP.dpi) / 25.4);
+const REP_FONT = '"BIZ UDPGothic","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",sans-serif';
+function docFor(k) {
+  const file = state.file;
+  let doc = file.docs[k];
+  if (!doc) {
+    doc = decodePage(file, k); build(doc);
+    doc.timing = { decrypt: 0, inflate: 0, decode: 0, build: 0, draw: 0, total: 0 };
+    file.docs[k] = doc;
+  }
+  doc.file = file.info;
+  return doc;
+}
+async function photosReady(doc) {               // pictures inside the drawing decode in the background
+  const ims = doc.head.images || [];
+  for (let t = 0; t < 40 && ims.some((im) => !doc.bitmaps[im.b]); t++) await new Promise((r) => setTimeout(r, 75));
+}
+function renderOffscreen(doc, view, w, h, scale) {
+  const c = document.createElement("canvas"); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  const keep = [cv, ctx, state.doc, state.view, state.dpr];
+  cv = c; ctx = c.getContext("2d"); state.doc = doc; state.view = view; state.dpr = scale;
+  try { drawScene(true); } finally { [cv, ctx, state.doc, state.view, state.dpr] = keep; }
+  return c;
+}
+const uvOn = (doc, u, v) => { const s = sheetOf(doc); return [u * s.W - s.x0, v * s.H - s.y0]; };
+function recBox(doc, r) {                        // page-coordinate box that a record covers
+  if (r.kind === "ink" && r.bb) { const [x0, y0] = uvOn(doc, r.bb[0], r.bb[1]), [x1, y1] = uvOn(doc, r.bb[2], r.bb[3]); return [x0, y0, x1, y1]; }
+  const [x, y] = uvOn(doc, r.u, r.v); return [x, y, x, y];
+}
+/* the drawing of one page in a box of the report, with the records on top */
+function drawSheetBox(c, doc, x, y, w, h, area, records, nums, focusId) {
+  const [W, H] = doc.head.page;
+  const [ax0, ay0, ax1, ay1] = area || [0, 0, W, H];
+  const s = Math.min(w / (ax1 - ax0), h / (ay1 - ay0));
+  const view = { s, tx: w / 2 - ((ax0 + ax1) / 2) * s, ty: h / 2 - ((ay0 + ay1) / 2) * s };
+  const pic = renderOffscreen(doc, view, w, h, 1);
+  c.save();
+  c.beginPath(); c.rect(x, y, w, h); c.clip();
+  c.fillStyle = "#eef0f3"; c.fillRect(x, y, w, h);
+  c.drawImage(pic, x, y);
+  const P = (px, py) => [x + view.tx + px * view.s, y + view.ty + py * view.s];
+  const sh = sheetOf(doc), R0 = repPx(1.7);
+  for (const r of records) {                      // handwriting first, numbered pins on top
+    if (r.kind !== "ink" || !r.strokes) continue;
+    c.strokeStyle = (REC_COLORS[r.color] || REC_COLORS[0]).c; c.lineCap = "round"; c.lineJoin = "round";
+    c.globalAlpha = r.old ? 0.6 : 1;
+    for (const k of r.strokes) {
+      c.lineWidth = Math.max(1.5, k.w * sh.W * view.s);
+      c.beginPath();
+      for (let i = 0; i + 1 < k.p.length; i += 2) { const [px, py] = P(k.p[i] * sh.W - sh.x0, k.p[i + 1] * sh.H - sh.y0); i ? c.lineTo(px, py) : c.moveTo(px, py); }
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  for (const r of records) {
+    let px, py, R = R0 * (r.id === focusId ? 1.35 : 1);
+    if (r.kind === "ink" && r.strokes && r.strokes[0]) {         // the number sits where the handwriting starts
+      const k = r.strokes[0];
+      [px, py] = P(k.p[0] * sh.W - sh.x0, k.p[1] * sh.H - sh.y0);
+      px -= R * 1.3; py -= R * 1.3;
+    } else { const b = recBox(doc, r); [px, py] = P(b[0], b[1]); }
+    const col = (REC_COLORS[r.color] || REC_COLORS[0]).c;
+    if (r.id === focusId) { c.beginPath(); c.arc(px, py, R * 2, 0, 7); c.strokeStyle = "rgba(28,93,170,.6)"; c.lineWidth = repPx(0.8); c.stroke(); }
+    c.beginPath(); c.arc(px, py, R, 0, 7); c.fillStyle = col; c.fill();
+    c.lineWidth = Math.max(2, R * 0.22); c.strokeStyle = "#fff"; c.setLineDash(r.old ? [R * 0.5, R * 0.35] : []); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "#fff"; c.font = `700 ${Math.round(R * (nums.get(r.id) > 9 ? 1.05 : 1.25))}px ${REP_FONT}`; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(String(nums.get(r.id)), px, py + R * 0.06);
+  }
+  c.restore();
+  c.strokeStyle = "#9aa5b4"; c.lineWidth = 1.5; c.strokeRect(x, y, w, h);
+  return view;
+}
+function wrapLines(c, text, maxW, maxLines) {
+  const out = [];
+  for (const para of String(text || "").split("\n")) {
+    let line = "";
+    for (const ch of para) {
+      if (c.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; } else line += ch;
+    }
+    out.push(line);
+  }
+  if (out.length > maxLines) { out.length = maxLines; out[maxLines - 1] = out[maxLines - 1].replace(/.$/, "…"); }
+  return out;
+}
+function repText(c, str, x, y, sizeMm, opts = {}) {
+  c.font = `${opts.bold ? 700 : 400} ${repPx(sizeMm)}px ${REP_FONT}`;
+  c.fillStyle = opts.color || "#17202b"; c.textAlign = opts.align || "left"; c.textBaseline = "alphabetic";
+  c.fillText(str, x, y);
+}
+function newSheet(meta, pageNo, pageTotal) {
+  const c = document.createElement("canvas"); c.width = repPx(REP.W); c.height = repPx(REP.H);
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  const m = repPx(REP.margin), r = c.width - m;
+  repText(g, "現場記録報告書", m, m + repPx(4), 4.2, { bold: true });
+  repText(g, meta.drawing, r, m + repPx(4), 3, { align: "right", color: "#536072" });
+  g.fillStyle = "#17202b"; g.fillRect(m, m + repPx(6.5), r - m, 2);
+  const fy = c.height - m + repPx(2);
+  g.fillStyle = "#c3cbd6"; g.fillRect(m, fy - repPx(5), r - m, 1);
+  repText(g, `SEN 図面ビューア　出力 ${meta.when}`, m, fy, 2.6, { color: "#536072" });
+  repText(g, `${pageNo} / ${pageTotal}`, r, fy, 2.6, { align: "right", color: "#536072" });
+  return { c, g, top: m + repPx(11), left: m, right: r, bottom: fy - repPx(8) };
+}
+async function blobImage(blob) { try { return await createImageBitmap(blob); } catch (e) { return null; } }
+function fitDraw(g, img, x, y, w, h) {
+  const k = Math.min(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;
+  g.fillStyle = "#eef0f3"; g.fillRect(x, y, w, h);
+  g.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  g.strokeStyle = "#9aa5b4"; g.lineWidth = 1.5; g.strokeRect(x, y, w, h);
+}
+async function buildReport({ author, scope, includeOld, onStep }) {
+  const file = state.file, n = file.pages.length;
+  const src = (file.meta && file.meta.src) || file.info.name;
+  const all = await recAll(rec.key);
+  const groups = [];
+  for (let k = 0; k < n; k++) {
+    if (scope === "page" && k !== state.page) continue;
+    const key = pageKey({ head: file.pages[k].head }, k);
+    const list = all.filter((r) => r.page === key).map((r) => ({ ...r, old: r.src !== src })).filter((r) => includeOld || !r.old);
+    if (!list.length) continue;
+    list.sort((a, b) => a.created - b.created);
+    groups.push({ k, list });
+  }
+  if (!groups.length) throw new UserError("報告書に入れる記録がありません。");
+  await document.fonts.ready;
+  const d = new Date(), p2 = (v) => String(v).padStart(2, "0");
+  const meta = { drawing: src.replace(/\.(pdf|sen)$/i, ""), when: `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}` };
+  const nums = new Map(); let no = 0;
+  for (const gr of groups) for (const r of gr.list) nums.set(r.id, ++no);
+  const PER = 3;
+  const total = groups.reduce((a, gr) => a + 1 + Math.ceil(gr.list.length / PER), 0);
+  const sheets = []; let pageNo = 0;
+  const count = (list) => Object.entries(KIND_NAME).map(([k, name]) => [name, list.filter((r) => r.kind === k).length]).filter(([, v]) => v).map(([nm, v]) => `${nm} ${v}`).join("・");
+  const colorName = (r) => (REC_COLORS[r.color] || REC_COLORS[0]).name;
+  for (const [gi, gr] of groups.entries()) {
+    const doc = docFor(gr.k); await photosReady(doc);
+    const label = doc.head.label || (n > 1 ? `${gr.k + 1} / ${n} ページ` : "");
+    // overview sheet
+    onStep && onStep(++pageNo, total);
+    let S = newSheet(meta, pageNo, total), g = S.g, y = S.top;
+    const rows = [];
+    if (gi === 0) {
+      rows.push(["図面", meta.drawing], ["出力日時", meta.when]);
+      if (author) rows.push(["作成者", author]);
+      rows.push(["記録", `${no} 件（${count(groups.flatMap((x) => x.list))}）`]);
+    }
+    if (label) rows.push(["ページ", label + (gi > 0 || groups.length > 1 ? `　記録 ${gr.list.length} 件` : "")]);
+    const rh = repPx(7.2), kw = repPx(26);
+    for (const [k, v] of rows) {
+      g.fillStyle = "#f1f3f6"; g.fillRect(S.left, y, kw, rh);
+      g.strokeStyle = "#c3cbd6"; g.lineWidth = 1; g.strokeRect(S.left, y, kw, rh); g.strokeRect(S.left + kw, y, S.right - S.left - kw, rh);
+      repText(g, k, S.left + repPx(2.5), y + rh * 0.68, 2.9, { color: "#536072" });
+      g.font = `400 ${repPx(3.2)}px ${REP_FONT}`;
+      repText(g, wrapLines(g, v, S.right - S.left - kw - repPx(5), 1)[0], S.left + kw + repPx(2.5), y + rh * 0.68, 3.2);
+      y += rh;
+    }
+    y += repPx(5);
+    const boxH = S.bottom - y - repPx(7);
+    const [W, H] = doc.head.page;
+    const ow = S.right - S.left, oh = Math.min(boxH, ow * (H / W) + 2);
+    drawSheetBox(g, doc, S.left, y, ow, oh, null, gr.list, nums, null);
+    repText(g, "丸の番号は次のページからの記録番号です。点線の丸は以前の版の図面で付けた記録です。", S.left, y + oh + repPx(5), 2.7, { color: "#536072" });
+    sheets.push(S.c);
+    // detail sheets: three records each
+    for (let i = 0; i < gr.list.length; i += PER) {
+      onStep && onStep(++pageNo, total);
+      S = newSheet(meta, pageNo, total); g = S.g; y = S.top;
+      const blockH = (S.bottom - S.top) / PER;
+      for (const r of gr.list.slice(i, i + PER)) {
+        const col = (REC_COLORS[r.color] || REC_COLORS[0]).c, num = nums.get(r.id);
+        // header line
+        const R = repPx(2.6), cy = y + R;
+        g.beginPath(); g.arc(S.left + R, cy, R, 0, 7); g.fillStyle = col; g.fill();
+        g.fillStyle = "#fff"; g.font = `700 ${Math.round(R * 1.15)}px ${REP_FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(num), S.left + R, cy + 1);
+        repText(g, `${KIND_NAME[r.kind]}（${colorName(r)}）`, S.left + 2 * R + repPx(2.5), cy + repPx(1.3), 3.6, { bold: true });
+        const dt = new Date(r.created);
+        repText(g, `${dt.getFullYear()}/${p2(dt.getMonth() + 1)}/${p2(dt.getDate())} ${p2(dt.getHours())}:${p2(dt.getMinutes())}` + (r.old ? "　以前の版で記録" : "") + (label && groups.length > 1 ? `　${label}` : ""), S.right, cy + repPx(1.2), 2.8, { align: "right", color: "#536072" });
+        const by = y + 2 * R + repPx(3), colW = (S.right - S.left - repPx(5)) / 2, bh = blockH - (by - y) - repPx(16);
+        // left: where it is on the drawing
+        const b = recBox(doc, r), mm = MM;
+        let area;
+        if (r.kind === "ink") {
+          const pad = Math.max(8 * mm, 0.25 * Math.max(b[2] - b[0], b[3] - b[1]));
+          area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+        } else {
+          const half = 26 * mm; area = [b[0] - half, b[1] - half * (bh / colW), b[0] + half, b[1] + half * (bh / colW)];
+        }
+        const aw = area[2] - area[0], ah = area[3] - area[1];          // same shape as the box
+        if (aw / ah > colW / bh) { const e = (aw * bh / colW - ah) / 2; area[1] -= e; area[3] += e; } else { const e = (ah * colW / bh - aw) / 2; area[0] -= e; area[2] += e; }
+        drawSheetBox(g, doc, S.left, by, colW, bh, area, gr.list, nums, r.id);
+        // right: photo, or the words
+        const rx = S.left + colW + repPx(5);
+        let memoBelow = false;
+        if (r.kind === "photo" && r.media) {
+          const blob = await mediaGet(r.media), img = blob && (await blobImage(blob));
+          if (img) { fitDraw(g, img, rx, by, colW, bh); memoBelow = true; }
+        }
+        if (!memoBelow) {
+          g.fillStyle = "#f7f8fa"; g.fillRect(rx, by, colW, bh); g.strokeStyle = "#c3cbd6"; g.lineWidth = 1; g.strokeRect(rx, by, colW, bh);
+          let ty = by + repPx(7);
+          if (r.kind === "voice") { repText(g, `音声記録　${fmtDur(r.dur) || ""}`, rx + repPx(3), ty, 3.2, { bold: true }); ty += repPx(5.5);
+            repText(g, "※ 音声は報告書に入りません。書き出し（ZIP）で渡せます。", rx + repPx(3), ty, 2.6, { color: "#536072" }); ty += repPx(7); }
+          const big = r.kind === "text";
+          g.font = `${big ? 700 : 400} ${repPx(big ? 4 : 3.2)}px ${REP_FONT}`;
+          const lines = wrapLines(g, r.text || (r.kind === "voice" ? "" : "（メモなし）"), colW - repPx(6), Math.floor((by + bh - ty) / repPx(big ? 6 : 5)));
+          for (const ln of lines) { repText(g, ln, rx + repPx(3), ty, big ? 4 : 3.2, { bold: big, color: r.text ? "#17202b" : "#8a94a3" }); ty += repPx(big ? 6 : 5); }
+        } else if (r.text) {
+          g.font = `400 ${repPx(3.1)}px ${REP_FONT}`;
+          const lines = wrapLines(g, r.text, S.right - S.left, 2);
+          lines.forEach((ln, j) => repText(g, ln, S.left, by + bh + repPx(5.5 + 4.6 * j), 3.1));
+        }
+        y += blockH;
+        if (y < S.bottom - 5) { g.fillStyle = "#e3e7ed"; g.fillRect(S.left, y - repPx(4), S.right - S.left, 1); }
+      }
+      sheets.push(S.c);
+    }
+  }
+  // PDF: one JPEG per sheet
+  const jpgs = [];
+  for (const c of sheets) jpgs.push({ w: c.width, h: c.height, bytes: new Uint8Array(await (await new Promise((res) => c.toBlob(res, "image/jpeg", 0.88))).arrayBuffer()) });
+  return { pdf: makePdf(jpgs, `現場記録報告書 ${meta.drawing}`), pages: sheets.length, records: no };
+}
+function makePdf(images, title) {
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const put = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put("\nendobj\n"); };
+  const hex = (s) => "<FEFF" + [...s].map((ch) => { const c = ch.codePointAt(0); return c > 0xffff ? "" : c.toString(16).padStart(4, "0"); }).join("") + ">";
+  const PW = 595.28, PH = 841.89, np = images.length;
+  put("%PDF-1.4\n%âãÏÓ\n");
+  obj(1, () => put("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => put(`<< /Type /Pages /Count ${np} /Kids [${images.map((_, i) => `${4 + 3 * i} 0 R`).join(" ")}] >>`));
+  obj(3, () => put(`<< /Title ${hex(title)} /Producer (SEN viewer) >>`));
+  images.forEach((im, i) => {
+    const pg = 4 + 3 * i, ct = pg + 1, xo = pg + 2;
+    obj(pg, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${xo} 0 R >> >> /Contents ${ct} 0 R >>`));
+    const cs = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+    obj(ct, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(xo, () => { put(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`); put(im.bytes); put("\nendstream"); });
+  });
+  const xref = len, nobj = 4 + 3 * np;
+  put(`xref\n0 ${nobj}\n0000000000 65535 f \n`);
+  for (let n = 1; n < nobj; n++) put(String(offs[n]).padStart(10, "0") + " 00000 n \n");
+  put(`trailer\n<< /Size ${nobj} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: "application/pdf" });
+}
+async function openReportDialog() {
+  if (!state.file) return;
+  const all = await recAll(rec.key), n = state.file.pages.length;
+  const here = all.filter((r) => r.page === rec.page).length;
+  if (!all.length) { toast("この図面にはまだ記録がありません。", true); return; }
+  $("repScopePage").textContent = `このページ（${here} 件）`;
+  $("repScopeAll").textContent = `すべてのページ（${all.length} 件）`;
+  $("repScopeAllRow").hidden = n < 2 || all.length === here;
+  document.querySelector('input[name="repScope"][value="' + (here ? "page" : "all") + '"]').checked = true;
+  let author = ""; try { author = localStorage.getItem("sen.author") || ""; } catch (e) { /* none */ }
+  $("repAuthor").value = author;
+  $("repMsg").hidden = true; $("repGo").disabled = false;
+  $("repDlg").hidden = false;
+}
+$("recReport").onclick = openReportDialog;
+$("repCancel").onclick = () => { $("repDlg").hidden = true; };
+$("repForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const author = $("repAuthor").value.trim();
+  try { localStorage.setItem("sen.author", author); } catch (err) { /* none */ }
+  const scope = document.querySelector('input[name="repScope"]:checked').value;
+  $("repGo").disabled = true; $("repMsg").hidden = false; $("repMsg").textContent = "作成中…";
+  try {
+    const out = await buildReport({ author, scope, includeOld: $("repOld").checked, onStep: (i, t) => { $("repMsg").textContent = `作成中… ${i} / ${t} ページ`; } });
+    const d = new Date(), p2 = (v) => String(v).padStart(2, "0");
+    const name = `現場記録報告書_${rec.key}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.pdf`.replace(/[\\/:*?"<>|]/g, "_");
+    $("repDlg").hidden = true;
+    const ok = await saveFile(name, out.pdf);
+    if (ok !== false) toast(`報告書を作成しました（記録 ${out.records} 件・${out.pages} ページ）。`);
+  } catch (err) {
+    $("repMsg").textContent = err instanceof UserError ? err.message : "作成できませんでした。";
+    console.error(err);
+  } finally { $("repGo").disabled = false; }
+};
+
+/* =====================================================================
+   Measuring (測る): tap points on the drawing; lengths in real mm at the chosen scale, the area when
+   the outline is closed. Points snap to the drawing's own corners and line ends. Nothing is saved
+   except the scale chosen for each drawing.
+   ===================================================================== */
+const SCALES = [1, 2, 5, 10, 20, 25, 30, 40, 50, 60, 100, 150, 200, 250, 300, 400, 500, 600, 1000, 1200, 2500];
+var meas = { on: false, pts: [], snapped: [], closed: false, scale: null, calib: null, hover: null };   // var: read by handlers set up earlier
+const scaleKey = () => `sen.scale|${rec.key}|${rec.page}`;
+function loadScale() {
+  let v = null;
+  try { v = parseFloat(localStorage.getItem(scaleKey())); } catch (e) { /* none */ }
+  meas.scale = v > 0 ? v : null;
+  fillScaleSelect();
+}
+function saveScale() { try { if (meas.scale) localStorage.setItem(scaleKey(), String(meas.scale)); } catch (e) { /* none */ } }
+const fmtScale = (v) => "1/" + (Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1));
+function fillScaleSelect() {
+  const sel = $("measScale"); sel.replaceChildren();
+  const add = (val, text) => { const o = document.createElement("option"); o.value = val; o.textContent = text; sel.append(o); };
+  add("", "縮尺を選ぶ");
+  if (meas.scale && !SCALES.includes(meas.scale)) add(String(meas.scale), fmtScale(meas.scale) + "（寸法で合わせた値）");
+  for (const k of SCALES) add(String(k), "1/" + k);
+  add("cal", "寸法で合わせる…");
+  sel.value = meas.scale ? String(meas.scale) : "";
+}
+/* snapping: every point of the drawing in a coarse grid, built the first time a page is measured */
+function snapIndex(doc) {
+  if (doc.snap) return doc.snap;
+  const { P, npts } = doc, [W, H] = doc.head.page, C = 4;
+  const NX = Math.ceil(W / C) + 2, NY = Math.ceil(H / C) + 2;
+  const key = new Int32Array(npts);
+  for (let i = 0; i < npts; i++) {
+    const cx = Math.min(NX - 1, Math.max(0, Math.floor(P[2 * i] / C) + 1)), cy = Math.min(NY - 1, Math.max(0, Math.floor(P[2 * i + 1] / C) + 1));
+    key[i] = cy * NX + cx;
+  }
+  const start = new Int32Array(NX * NY + 1);
+  for (let i = 0; i < npts; i++) start[key[i] + 1]++;
+  for (let c = 0; c < NX * NY; c++) start[c + 1] += start[c];
+  const fillAt = start.slice(0, NX * NY), order = new Int32Array(npts);
+  for (let i = 0; i < npts; i++) order[fillAt[key[i]]++] = i;
+  return (doc.snap = { C, NX, NY, start, order });
+}
+function snapPoint(x, y, rPt) {
+  const doc = state.doc; if (!doc || !doc.P || rPt > 60) return null;
+  const S = snapIndex(doc), P = doc.P;
+  const c0 = Math.max(0, Math.floor((x - rPt) / S.C) + 1), c1 = Math.min(S.NX - 1, Math.floor((x + rPt) / S.C) + 1);
+  const r0 = Math.max(0, Math.floor((y - rPt) / S.C) + 1), r1 = Math.min(S.NY - 1, Math.floor((y + rPt) / S.C) + 1);
+  let best = null, bd = rPt * rPt;
+  for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+    const c = cy * S.NX + cx;
+    for (let j = S.start[c]; j < S.start[c + 1]; j++) {
+      const i = S.order[j], dx = P[2 * i] - x, dy = P[2 * i + 1] - y, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = [P[2 * i], P[2 * i + 1]]; }
+    }
+  }
+  return best;
+}
+function measPick(px, py) {                     // screen point -> page point, snapped when close to the drawing
+  const v = state.view, x = (px - v.tx) / v.s, y = (py - v.ty) / v.s;
+  const sp = snapPoint(x, y, 12 / v.s);
+  return sp ? { x: sp[0], y: sp[1], snap: true } : { x, y, snap: false };
+}
+const paperMm = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) / MM;
+function fmtLen(mmPaper) {
+  if (!meas.scale) return `図面上 ${mmPaper.toFixed(1)} mm`;
+  const real = mmPaper * meas.scale;
+  return real >= 100 ? `${Math.round(real).toLocaleString("ja-JP")} mm` : `${real.toFixed(1)} mm`;
+}
+function measArea() {                            // m² of the closed outline
+  const p = meas.pts; let a = 0;
+  for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i].x * q.y - q.x * p[i].y; }
+  const mm2 = Math.abs(a) / 2 / (MM * MM);
+  return meas.scale ? (mm2 * meas.scale * meas.scale) / 1e6 : null;
+}
+function updateMeasUI() {
+  const n = meas.pts.length;
+  let total = 0;
+  for (let i = 1; i < n; i++) total += paperMm(meas.pts[i - 1], meas.pts[i]);
+  if (meas.closed) total += paperMm(meas.pts[n - 1], meas.pts[0]);
+  let t = n < 2 ? "—" : (n > 2 || meas.closed ? "合計 " : "") + fmtLen(total);
+  if (meas.closed) { const a = measArea(); t += a != null ? `　面積 ${a.toFixed(2)} m²` : ""; }
+  $("measTotal").textContent = t;
+  $("measUndo").disabled = !n; $("measClear").disabled = !n;
+  $("measMsg").textContent = meas.calib ? "長さが分かっている寸法の両端を、順にタップしてください。"
+    : !meas.scale ? "縮尺を選ぶと実寸（mm）で表示します。点をタップして測ります。"
+    : meas.closed ? "面積を表示しています。続けて測るには「クリア」。"
+    : "点をタップして測ります。線の端や角に吸い付きます。最初の点をタップすると面積も出します。";
+}
+function setMeasure(on) {
+  if (on && rec.on) setRecMode(false);
+  meas.on = on; meas.pts = []; meas.snapped = []; meas.closed = false; meas.calib = null; meas.hover = null;
+  $("measBtn").setAttribute("aria-pressed", String(on));
+  $("measBar").hidden = !on; $("measCal").hidden = true;
+  stage.classList.toggle("measuring", on);
+  if (on) { loadScale(); updateMeasUI(); }
+  renderOverlay();
+}
+function measTap(px, py) {
+  const pt = measPick(px, py);
+  if (meas.calib) {
+    meas.calib.pts.push(pt);
+    if (meas.calib.pts.length === 2) { $("measCal").hidden = false; $("measCalIn").value = ""; setTimeout(() => $("measCalIn").focus(), 30); }
+    renderOverlay(); updateMeasUI(); return;
+  }
+  if (meas.closed) { meas.pts = []; meas.closed = false; }
+  const f = meas.pts[0];
+  if (meas.pts.length >= 3 && f && Math.hypot((f.x - pt.x) * state.view.s, (f.y - pt.y) * state.view.s) < 14) meas.closed = true;
+  else meas.pts.push(pt);
+  renderOverlay(); updateMeasUI();
+}
+function measLayer(v, frag) {
+  const lines = meas.calib ? meas.calib.pts : meas.pts;
+  const all = lines.slice();
+  if (meas.hover && !meas.closed && (!meas.calib || lines.length < 2)) all.push(meas.hover);
+  if (!all.length) return;
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("class", "inklayer"); svg.setAttribute("width", state.cssW); svg.setAttribute("height", state.cssH);
+  const S = (q) => [v.tx + q.x * v.s, v.ty + q.y * v.s];
+  const pts = all.map(S);
+  if (meas.closed && !meas.calib) pts.push(pts[0]);
+  const d = pts.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
+  const mk = (tag, at) => { const e = document.createElementNS(SVGNS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.append(e); return e; };
+  if (meas.closed && !meas.calib) mk("path", { d, fill: "rgba(28,93,170,.12)", stroke: "none" });
+  mk("path", { d, fill: "none", stroke: "#fff", "stroke-width": 5, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  mk("path", { d, fill: "none", stroke: meas.calib ? "#ee8a00" : "#1c5daa", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  all.forEach((q, i) => {
+    const [x, y] = S(q), live = i === all.length - 1 && q === meas.hover;
+    if (q.snap) mk("rect", { x: x - 5, y: y - 5, width: 10, height: 10, fill: live ? "none" : "#fff", stroke: "#1c5daa", "stroke-width": 2 });
+    else mk("circle", { cx: x, cy: y, r: 4, fill: live ? "none" : "#fff", stroke: "#1c5daa", "stroke-width": 2 });
+  });
+  frag.append(svg);
+  const label = (a, b, text, cls) => {
+    const el = document.createElement("div"); el.className = "measlbl" + (cls ? " " + cls : "");
+    el.style.setProperty("--x", (a[0] + b[0]) / 2 + "px"); el.style.setProperty("--y", (a[1] + b[1]) / 2 + "px");
+    el.textContent = text; frag.append(el);
+  };
+  for (let i = 1; i < all.length; i++) label(S(all[i - 1]), S(all[i]), fmtLen(paperMm(all[i - 1], all[i])));
+  if (meas.closed && !meas.calib) {
+    label(S(all[all.length - 1]), S(all[0]), fmtLen(paperMm(all[all.length - 1], all[0])));
+    const a = measArea();
+    if (a != null) { const c = all.reduce((o, q) => [o[0] + q.x / all.length, o[1] + q.y / all.length], [0, 0]); const sc = S({ x: c[0], y: c[1] }); label(sc, sc, `${a.toFixed(2)} m²`, "area"); }
+  }
+}
+$("measBtn").onclick = () => setMeasure(!meas.on);
+$("measEnd").onclick = () => setMeasure(false);
+$("measUndo").onclick = () => { if (meas.closed) meas.closed = false; else meas.pts.pop(); renderOverlay(); updateMeasUI(); };
+$("measClear").onclick = () => { meas.pts = []; meas.closed = false; renderOverlay(); updateMeasUI(); };
+$("measScale").onchange = (e) => {
+  const val = e.target.value;
+  if (val === "cal") { meas.calib = { pts: [] }; e.target.value = meas.scale ? String(meas.scale) : ""; }
+  else { meas.scale = val ? parseFloat(val) : null; saveScale(); }
+  renderOverlay(); updateMeasUI();
+};
+const endCalib = () => { meas.calib = null; $("measCal").hidden = true; renderOverlay(); updateMeasUI(); };
+$("measCalNo").onclick = endCalib;
+$("measCalOk").onclick = () => {
+  const real = parseFloat($("measCalIn").value), c = meas.calib;
+  if (!(real > 0) || !c || c.pts.length < 2) { $("measCalIn").focus(); return; }
+  const paper = paperMm(c.pts[0], c.pts[1]);
+  if (paper < 0.5) { toast("2 点が近すぎます。もう一度選んでください。", true); c.pts = []; $("measCal").hidden = true; renderOverlay(); return; }
+  let k = real / paper;
+  const near = SCALES.find((v) => Math.abs(k - v) / v < 0.01);
+  if (near) k = near; else k = Math.round(k * 10) / 10;
+  meas.scale = k; saveScale(); fillScaleSelect();
+  toast(`縮尺を ${fmtScale(k)} にしました。`);
+  endCalib();
+};
+$("measCalIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("measCalOk").click(); });
+cv.addEventListener("pointermove", (e) => {           // mouse: show where the next point would go
+  if (!meas.on || e.pointerType !== "mouse" || e.buttons) return;
+  const p = local(e); meas.hover = measPick(p.x, p.y);
+  if (!state.measRaf) state.measRaf = requestAnimationFrame(() => { state.measRaf = 0; renderOverlay(); });
+});
+cv.addEventListener("pointerleave", () => { if (meas.hover) { meas.hover = null; renderOverlay(); } });
+
+/* ---- crop mode: the converter asks for the part of the sheet to convert ---- */
+function startCrop() {
+  state.crop = { rect: null, start: null };
+  setRecMode(false);
+  $("cropBar").hidden = false; $("cropOk").disabled = true;
+  stage.classList.add("cropping");
+  renderOverlay();
+}
+function endCrop(rect) {
+  state.crop = null;
+  $("cropBar").hidden = true; stage.classList.remove("cropping");
+  renderOverlay();
+  if (window.parent !== window) window.parent.postMessage({ type: "sen-crop", rect }, "*");
+}
+
+/* ---- wiring ---- */
+buildTools();
+$("recBtn").onclick = () => setRecMode(!rec.on);
+$("recShow").onchange = (e) => { rec.show = e.target.checked; if (!rec.show) closeCard(); renderOverlay(); };
+$("recLayer").addEventListener("click", (e) => {
+  const b = e.target.closest(".rec"); if (!b) return;
+  const r = rec.list.find((k) => k.id === b.dataset.id); if (r) openCard(r, false);
+});
+$("recList").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  const r = rec.list.find((k) => k.id === b.dataset.id); if (r) focusRecord(r);
+});
+$("recPhotoIn").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f || !rec.draft) return;
+  try { rec.draftMedia = await shrinkPhoto(f); openCard(rec.draft, true); }
+  catch (err) { toast("写真を読み込めませんでした。", true); }
+};
+$("recExport").onclick = () => exportRecords().catch((e) => toast("書き出せませんでした。", true));
+$("recImportIn").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (f) importRecords(f).catch((err) => toast(err instanceof UserError ? err.message : "読み込めませんでした。", true));
+};
+$("recBig").onclick = () => { $("recBig").hidden = true; };
+$("cropOk").onclick = () => { const r = state.crop && state.crop.rect; if (r) endCrop([Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]); };
+$("cropCancel").onclick = () => endCrop(null);
+
+/* =====================================================================
+   Version comparison (版の比較): lay an older version of the drawing over the one on screen.
+   Unchanged linework turns pale grey, what the new version adds is red, what it removed is
+   blue, and the changes are grouped into areas you can step through.
+   Works on the vector data itself: every line segment of both versions is snapped to a fine
+   grid and matched; leftovers get a second, tolerant check (a line split differently in the
+   two files still counts as unchanged). The old page is mapped through the whole sheet, so an
+   A3 edition can be compared with the A1 drawing.
+   ===================================================================== */
+const CMP = { add: "#e3001b", del: "#0a5bd6", same: "rgb(170,176,184)" };
+const cmp = { on: false, old: null, oldName: "", doc: null, res: null, ri: -1, show: { add: true, del: true, same: true }, busy: false };
+
+function colorKey(c) { return c ? Math.round(c[0] * 10) * 121 + Math.round(c[1] * 10) * 11 + Math.round(c[2] * 10) : -1; }
+
+/* every stroke segment, fill and text of one page, in the coordinates of the new sheet */
+function pageGeometry(doc, map) {
+  const { head, P, subStart, subLen, groupSub, batches } = doc;
+  let n = 0;
+  for (const b of batches) {
+    if (b.sid < 0) continue;
+    const st = head.styles[b.sid];
+    if (!st.stroke) continue;
+    for (let g = b.g0; g < b.g1; g++) for (let k = groupSub[g]; k < groupSub[g + 1]; k++) n += Math.max(0, subLen[k] - 1) + (st.kind !== "s" ? 1 : 0);
+  }
+  const seg = new Float64Array(n * 4), col = new Int32Array(n), sid = new Int32Array(n);
+  let m = 0;
+  const fills = [];
+  for (const b of batches) {
+    if (b.sid < 0) continue;
+    const st = head.styles[b.sid];
+    const ck = colorKey(st.stroke);
+    for (let g = b.g0; g < b.g1; g++) {
+      const poly = [];
+      for (let k = groupSub[g]; k < groupSub[g + 1]; k++) {
+        const a = subStart[k], len = subLen[k];
+        const pts = [];
+        for (let i = 0; i < len; i++) pts.push(map(P[2 * (a + i)], P[2 * (a + i) + 1]));
+        if (st.fill) poly.push(pts);
+        if (st.stroke) {
+          const closeIt = st.kind !== "s" && len > 2;
+          const last = closeIt ? len : len - 1;
+          for (let i = 0; i < last; i++) {
+            const p = pts[i], q = pts[(i + 1) % len];
+            if (p[0] === q[0] && p[1] === q[1]) continue;
+            seg[4 * m] = p[0]; seg[4 * m + 1] = p[1]; seg[4 * m + 2] = q[0]; seg[4 * m + 3] = q[1];
+            col[m] = ck; sid[m] = b.sid; m++;
+          }
+        }
+      }
+      if (st.fill && poly.length) {
+        let ax = 0, ay = 0, area = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cnt = 0;
+        for (const pts of poly) for (let i = 0; i < pts.length; i++) {
+          const [x, y] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+          area += x * y2 - x2 * y; ax += x; ay += y; cnt++;
+          if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y;
+        }
+        fills.push({ poly, c: colorKey(st.fill), fill: st.fill, evenodd: st.evenodd, area: Math.abs(area) / 2, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, bb: [x0, y0, x1, y1] });
+      }
+    }
+  }
+  const texts = (head.texts || []).map((t) => { const [x, y] = map(t.x, t.y); return { ...t, x, y, k: t.t }; });
+  return { seg: seg.subarray(0, m * 4), col: col.subarray(0, m), sid: sid.subarray(0, m), n: m, fills, texts, head };
+}
+
+const GRID = 0.3;                                    // pt: about 0.1 mm on paper
+function segKey(seg, col, i) {
+  let ax = Math.round(seg[4 * i] / GRID), ay = Math.round(seg[4 * i + 1] / GRID);
+  let bx = Math.round(seg[4 * i + 2] / GRID), by = Math.round(seg[4 * i + 3] / GRID);
+  if (ax > bx || (ax === bx && ay > by)) { const tx = ax, ty = ay; ax = bx; ay = by; bx = tx; by = ty; }
+  return ax + "," + ay + "," + bx + "," + by + "," + col[i];
+}
+
+/* second look for leftovers: is the segment lying on top of a same-coloured segment of the other version? */
+function coveredSegments(A, idxA, B, idxB, TOL = 0.45) {
+  const C = Math.max(6, TOL * 6), out = new Set();
+  if (!idxA.length) return out;
+  const need = new Set();
+  const cellOf = (x, y) => Math.floor(x / C) + ":" + Math.floor(y / C);
+  const samples = (G, i) => {
+    const x0 = G.seg[4 * i], y0 = G.seg[4 * i + 1], x1 = G.seg[4 * i + 2], y1 = G.seg[4 * i + 3];
+    return [0.1, 0.5, 0.9].map((t) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
+  };
+  for (const i of idxA) for (const [x, y] of samples(A, i)) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) need.add((Math.floor(x / C) + dx) + ":" + (Math.floor(y / C) + dy));
+  const grid = new Map();
+  for (const j of idxB) {
+    const x0 = B.seg[4 * j], y0 = B.seg[4 * j + 1], x1 = B.seg[4 * j + 2], y1 = B.seg[4 * j + 3];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (C / 2)));
+    let lastKey = "";
+    for (let s = 0; s <= steps; s++) {
+      const key = cellOf(x0 + (x1 - x0) * s / steps, y0 + (y1 - y0) * s / steps);
+      if (key === lastKey || !need.has(key)) { lastKey = key; continue; }
+      lastKey = key;
+      let arr = grid.get(key); if (!arr) grid.set(key, (arr = []));
+      arr.push(j);
+    }
+  }
+  for (const i of idxA) {
+    const ax0 = A.seg[4 * i], ay0 = A.seg[4 * i + 1], ax1 = A.seg[4 * i + 2], ay1 = A.seg[4 * i + 3];
+    const la = Math.hypot(ax1 - ax0, ay1 - ay0) || 1, ux = (ax1 - ax0) / la, uy = (ay1 - ay0) / la;
+    const angTol = Math.max(0.03, (2.5 * TOL) / la);              // short strokes: endpoint noise tilts them
+    let ok = true;
+    for (const [x, y] of samples(A, i)) {
+      let hit = false;
+      const cx = Math.floor(x / C), cy = Math.floor(y / C);
+      for (let dx = -1; dx <= 1 && !hit; dx++) for (let dy = -1; dy <= 1 && !hit; dy++) {
+        const arr = grid.get((cx + dx) + ":" + (cy + dy)); if (!arr) continue;
+        for (const j of arr) {
+          if (B.col[j] !== A.col[i]) continue;
+          const bx0 = B.seg[4 * j], by0 = B.seg[4 * j + 1], bx1 = B.seg[4 * j + 2], by1 = B.seg[4 * j + 3];
+          const vx = bx1 - bx0, vy = by1 - by0, lb = Math.hypot(vx, vy) || 1;
+          if (Math.abs(ux * vy / lb - uy * vx / lb) > angTol) continue;          // not parallel
+          const t = Math.max(0, Math.min(1, ((x - bx0) * vx + (y - by0) * vy) / (lb * lb)));
+          if (Math.hypot(bx0 + vx * t - x, by0 + vy * t - y) <= TOL) { hit = true; break; }
+        }
+      }
+      if (!hit) { ok = false; break; }
+    }
+    if (ok) out.add(i);
+  }
+  return out;
+}
+
+function compareGeometry(N, O, tol = 0.45) {
+  const t0 = performance.now();
+  // 1) exact match on the snapped grid (counts, so a line drawn twice needs two partners)
+  const count = new Map();
+  for (let i = 0; i < O.n; i++) { const k = segKey(O.seg, O.col, i); count.set(k, (count.get(k) || 0) + 1); }
+  const newState = new Uint8Array(N.n);               // 0 same, 1 added
+  const unN = [];
+  for (let i = 0; i < N.n; i++) {
+    const k = segKey(N.seg, N.col, i), c = count.get(k);
+    if (c) count.set(k, c - 1); else { newState[i] = 1; unN.push(i); }
+  }
+  const countN = new Map();
+  for (let i = 0; i < N.n; i++) { const k = segKey(N.seg, N.col, i); countN.set(k, (countN.get(k) || 0) + 1); }
+  const oldState = new Uint8Array(O.n);               // 0 same, 1 removed
+  const unO = [];
+  for (let i = 0; i < O.n; i++) {
+    const k = segKey(O.seg, O.col, i), c = countN.get(k);
+    if (c) countN.set(k, c - 1); else { oldState[i] = 1; unO.push(i); }
+  }
+  // segments shorter than the tolerance cannot be seen as a change (a smaller edition rounds them away)
+  const tiny = (G, i) => Math.hypot(G.seg[4 * i + 2] - G.seg[4 * i], G.seg[4 * i + 3] - G.seg[4 * i + 1]) < tol;
+  for (let k = unN.length - 1; k >= 0; k--) if (tiny(N, unN[k])) { newState[unN[k]] = 0; unN.splice(k, 1); }
+  for (let k = unO.length - 1; k >= 0; k--) if (tiny(O, unO[k])) { oldState[unO[k]] = 0; unO.splice(k, 1); }
+  // 2) tolerant pass for the leftovers
+  const allO = Array.from({ length: O.n }, (_, i) => i), allN = Array.from({ length: N.n }, (_, i) => i);
+  for (const i of coveredSegments(N, unN, O, allO, tol)) newState[i] = 0;
+  for (const i of coveredSegments(O, unO, N, allN, tol)) oldState[i] = 0;
+  // fills: by colour, area and centre
+  const fillMatch = (A, B) => {
+    const used = new Uint8Array(B.length), st = new Uint8Array(A.length);
+    const byKey = new Map(), cs = Math.max(1, tol);
+    B.forEach((f, j) => { const k = f.c + ":" + Math.round(f.cx / cs) + ":" + Math.round(f.cy / cs); let a = byKey.get(k); if (!a) byKey.set(k, (a = [])); a.push(j); });
+    A.forEach((f, i) => {
+      // specks smaller than three times the tolerance cannot be told apart reliably: never report them
+      if (f.w < 3 * tol && f.h < 3 * tol) { st[i] = 0; return; }
+      // the closest acceptable partner, not the first one: identical fills drawn twice must pair up exactly
+      let best = -1, bestScore = Infinity;
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+        const arr = byKey.get(f.c + ":" + (Math.round(f.cx / cs) + dx) + ":" + (Math.round(f.cy / cs) + dy)); if (!arr) continue;
+        for (const j of arr) {
+          const g = B[j];
+          if (used[j] || Math.abs(g.cx - f.cx) > 1.3 * tol || Math.abs(g.cy - f.cy) > 1.3 * tol) continue;
+          if (Math.abs(g.w - f.w) > 2 * tol || Math.abs(g.h - f.h) > 2 * tol) continue;
+          if (Math.abs(g.area - f.area) > Math.max(1.5 * tol * (f.w + f.h), 0.08 * f.area)) continue;
+          const score = Math.abs(g.cx - f.cx) + Math.abs(g.cy - f.cy) + Math.abs(g.w - f.w) + Math.abs(g.h - f.h);
+          if (score < bestScore) { bestScore = score; best = j; }
+        }
+      }
+      if (best >= 0) used[best] = 1;
+      st[i] = best >= 0 ? 0 : 1;
+    });
+    return st;
+  };
+  const fillN = fillMatch(N.fills, O.fills), fillO = fillMatch(O.fills, N.fills);
+  // texts: same words within 1 pt
+  const textMatch = (A, B) => {
+    const used = new Uint8Array(B.length);
+    return A.map((t) => {
+      const j = B.findIndex((u, k) => !used[k] && u.k === t.k && Math.abs(u.x - t.x) < 2 * tol + 0.5 && Math.abs(u.y - t.y) < 2 * tol + 0.5);
+      if (j >= 0) { used[j] = 1; return 0; }
+      return 1;
+    });
+  };
+  const textN = textMatch(N.texts, O.texts), textO = textMatch(O.texts, N.texts);
+  // 3) change areas: mark grid cells around changed things, join neighbouring cells
+  const [W, H] = N.head.page;
+  const cell = Math.max(W, H) / 90;
+  const cells = new Set();
+  const markBox = (x0, y0, x1, y1) => {
+    for (let cx = Math.floor(x0 / cell); cx <= Math.floor(x1 / cell); cx++) for (let cy = Math.floor(y0 / cell); cy <= Math.floor(y1 / cell); cy++) cells.add(cx + ":" + cy);
+  };
+  const markSeg = (G, i) => markBox(Math.min(G.seg[4 * i], G.seg[4 * i + 2]), Math.min(G.seg[4 * i + 1], G.seg[4 * i + 3]), Math.max(G.seg[4 * i], G.seg[4 * i + 2]), Math.max(G.seg[4 * i + 1], G.seg[4 * i + 3]));
+  let nAdd = 0, nDel = 0;
+  for (let i = 0; i < N.n; i++) if (newState[i]) { nAdd++; markSeg(N, i); }
+  for (let i = 0; i < O.n; i++) if (oldState[i]) { nDel++; markSeg(O, i); }
+  N.fills.forEach((f, i) => { if (fillN[i]) { nAdd++; markBox(...f.bb); } });
+  O.fills.forEach((f, i) => { if (fillO[i]) { nDel++; markBox(...f.bb); } });
+  N.texts.forEach((t, i) => { if (textN[i]) { nAdd++; markBox(t.x, t.y - t.size, t.x + (t.len || t.size), t.y); } });
+  O.texts.forEach((t, i) => { if (textO[i]) { nDel++; markBox(t.x, t.y - t.size, t.x + (t.len || t.size), t.y); } });
+  const seen = new Set(), regions = [];
+  for (const c of cells) {
+    if (seen.has(c)) continue;
+    const stack = [c]; seen.add(c);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, size = 0;
+    while (stack.length) {
+      const k = stack.pop(); size++;
+      const [cx, cy] = k.split(":").map(Number);
+      x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy);
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {     // a gap of one empty cell still joins
+        const nk = (cx + dx) + ":" + (cy + dy);
+        if (cells.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push(nk); }
+      }
+    }
+    regions.push([x0 * cell, y0 * cell, (x1 + 1) * cell, (y1 + 1) * cell]);
+  }
+  regions.sort((a, b) => (Math.abs(a[1] - b[1]) > cell * 3 ? a[1] - b[1] : a[0] - b[0]));
+  return { N, O, newState, oldState, fillN, fillO, textN, textO, regions, nAdd, nDel, ms: performance.now() - t0 };
+}
+
+/* paths for drawing, grouped by tile so off-screen parts are skipped */
+function buildComparePaths(res) {
+  const [W, H] = res.N.head.page, NX = 8, NY = 6, tw = W / NX, th = H / NY;
+  const tiles = { same: new Map(), add: new Map(), del: new Map() };
+  const put = (kind, G, i) => {
+    const x0 = G.seg[4 * i], y0 = G.seg[4 * i + 1], x1 = G.seg[4 * i + 2], y1 = G.seg[4 * i + 3];
+    const tx = Math.min(NX - 1, Math.max(0, Math.floor((x0 + x1) / 2 / tw))), ty = Math.min(NY - 1, Math.max(0, Math.floor((y0 + y1) / 2 / th)));
+    const key = ty * NX + tx, m = tiles[kind];
+    let t = m.get(key);
+    if (!t) m.set(key, (t = { p: new Path2D(), bb: [Infinity, Infinity, -Infinity, -Infinity] }));
+    t.p.moveTo(x0, y0); t.p.lineTo(x1, y1);
+    t.bb[0] = Math.min(t.bb[0], x0, x1); t.bb[1] = Math.min(t.bb[1], y0, y1); t.bb[2] = Math.max(t.bb[2], x0, x1); t.bb[3] = Math.max(t.bb[3], y0, y1);
+  };
+  for (let i = 0; i < res.N.n; i++) put(res.newState[i] ? "add" : "same", res.N, i);
+  for (let i = 0; i < res.O.n; i++) if (res.oldState[i]) put("del", res.O, i);
+  const fillPath = (f) => { const p = new Path2D(); for (const pts of f.poly) { pts.forEach(([x, y], k) => (k ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath(); } return p; };
+  res.paths = {
+    same: [...tiles.same.values()], add: [...tiles.add.values()], del: [...tiles.del.values()],
+    fillSame: res.N.fills.filter((f, i) => !res.fillN[i]).map((f) => ({ p: fillPath(f), bb: f.bb, eo: f.evenodd })),
+    fillAdd: res.N.fills.filter((f, i) => res.fillN[i]).map((f) => ({ p: fillPath(f), bb: f.bb, eo: f.evenodd })),
+    fillDel: res.O.fills.filter((f, i) => res.fillO[i]).map((f) => ({ p: fillPath(f), bb: f.bb, eo: f.evenodd })),
+  };
+}
+
+function renderCompare(S, vis) {
+  const res = cmp.res, P = res.paths, d = state.dpr;
+  const thin = Math.max(1, 0.5 * d) / S, bold = (2 * d) / S, halo = (7 * d) / S;
+  ctx.setLineDash([]); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (cmp.show.same) {
+    ctx.fillStyle = "rgb(236,238,241)";
+    for (const f of P.fillSame) if (vis(f.bb)) ctx.fill(f.p, f.eo ? "evenodd" : "nonzero");
+    ctx.strokeStyle = CMP.same; ctx.lineWidth = thin;
+    for (const t of P.same) if (vis(t.bb)) ctx.stroke(t.p);
+  }
+  const layer = (paths, fills, color, rgba) => {
+    ctx.fillStyle = rgba;
+    for (const f of fills) if (vis(f.bb)) ctx.fill(f.p, f.eo ? "evenodd" : "nonzero");
+    ctx.strokeStyle = rgba; ctx.lineWidth = halo;                 // soft halo: changes stay visible at full view
+    for (const t of paths) if (vis(t.bb)) ctx.stroke(t.p);
+    ctx.strokeStyle = color; ctx.lineWidth = bold;
+    for (const t of paths) if (vis(t.bb)) ctx.stroke(t.p);
+    for (const f of fills) if (vis(f.bb)) { ctx.lineWidth = thin; ctx.stroke(f.p); }
+  };
+  if (cmp.show.del) layer(P.del, P.fillDel, CMP.del, "rgba(10,91,214,0.22)");
+  if (cmp.show.add) layer(P.add, P.fillAdd, CMP.add, "rgba(227,0,27,0.22)");
+  // texts
+  ctx.textBaseline = "alphabetic";
+  const drawT = (t, color) => {
+    if (t.size * S < 1.2) return;
+    ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(Math.atan2(t.dy, t.dx)); ctx.scale(t.sx || 1, 1);
+    ctx.font = `${t.size}px ${DRAW_FONT}`; ctx.fillStyle = color; ctx.fillText(t.t, 0, 0); ctx.restore();
+  };
+  res.N.texts.forEach((t, i) => { if (res.textN[i] ? cmp.show.add : cmp.show.same) drawT(t, res.textN[i] ? CMP.add : CMP.same); });
+  if (cmp.show.del) res.O.texts.forEach((t, i) => { if (res.textO[i]) drawT(t, CMP.del); });
+}
+
+/* reading the old file without showing it */
+async function readSen(u8, name, presetPw) {
+  const magic = u8.length >= 6 ? String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) : "";
+  if (magic !== "SEN1" && magic !== "SZ01") throw new UserError(`${name} は .sen 形式ではありません。`);
+  let z;
+  if (u8[4] & 1) {
+    let wrong = false, preset = presetPw || null;
+    for (;;) {
+      const pw = preset !== null ? preset : await askPassword(wrong);
+      preset = null;
+      if (pw === null) return null;
+      try { z = await decrypt(u8, pw); break; } catch (e) { wrong = true; }
+    }
+  } else z = u8.subarray(5);
+  return parseFile(await inflate(z));
+}
+function oldPageFor(file) {
+  const h = state.doc.head;
+  let k = -1;
+  if (h.label) k = file.pages.findIndex((p) => p.head.label === h.label);
+  if (k < 0 && h.n) k = file.pages.findIndex((p, i) => (p.head.n || i + 1) === h.n);
+  if (k < 0 && file.pages.length === state.file.pages.length) k = state.page;
+  if (k < 0 && file.pages.length === 1) k = 0;
+  return k;
+}
+async function runCompare() {
+  if (!cmp.old || !state.doc) return;
+  const k = oldPageFor(cmp.old);
+  if (k < 0) { cmp.res = null; updateCompareUI(`旧版に同じページ（${pageName(state.page)}）が見つかりません。`); render(); return; }
+  cmp.busy = true; updateCompareUI("比較しています…");
+  await new Promise((r) => setTimeout(r, 30));
+  const oldDoc = cmp.old.docs[k] || (cmp.old.docs[k] = decodePage(cmp.old, k));
+  const sNew = sheetOf(state.doc), sOld = sheetOf(oldDoc);
+  const ident = (x, y) => [x, y];
+  const NG = pageGeometry(state.doc, ident);
+  // same paper: through the sheet. Different paper (A3 edition of an A1 drawing): CAD fits the
+  // drawing to each paper size a little differently, so align the outlines of the drawings.
+  const sheetMap = (x, y) => [((x + sOld.x0) / sOld.W) * sNew.W - sNew.x0, ((y + sOld.y0) / sOld.H) * sNew.H - sNew.y0];
+  const bbox = (doc) => {
+    const P = doc.P; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < P.length; i += 2) { const x = P[i], y = P[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return [x0, y0, x1, y1];
+  };
+  const outlineMap = () => {
+    const a = bbox(oldDoc), b = bbox(state.doc);
+    const sx = (b[2] - b[0]) / Math.max(1e-6, a[2] - a[0]), sy = (b[3] - b[1]) / Math.max(1e-6, a[3] - a[1]);
+    const sc = Math.abs(sx - sy) / sx < 0.01 ? (sx + sy) / 2 : null;
+    const kx = sc || sx, ky = sc || sy;
+    const cxa = (a[0] + a[2]) / 2, cya = (a[1] + a[3]) / 2, cxb = (b[0] + b[2]) / 2, cyb = (b[1] + b[3]) / 2;
+    const f = (x, y) => [(x - cxa) * kx + cxb, (y - cya) * ky + cyb];
+    f.k = Math.max(kx, ky);
+    return f;
+  };
+  const samePaper = Math.abs(sNew.W - sOld.W) / sNew.W < 0.005 && Math.abs(sNew.H - sOld.H) / sNew.H < 0.005;
+  // a smaller edition stores coarser coordinates (0.05 mm on its own paper), so allow more slack
+  const om = samePaper ? null : outlineMap();
+  const tolFor = (k) => 0.45 * Math.max(1, k || 1);
+  let res = compareGeometry(NG, pageGeometry(oldDoc, samePaper ? sheetMap : om), tolFor(om && om.k));
+  res.aligned = samePaper ? "sheet" : "outline";
+  const sameShare = (r) => 1 - r.nAdd / Math.max(1, r.N.n + r.N.fills.length + r.N.texts.length);
+  if (samePaper && sameShare(res) < 0.6) {
+    // most of the drawing moved: maybe printed with a different origin; try aligning the outlines
+    const om2 = outlineMap();
+    const alt = compareGeometry(NG, pageGeometry(oldDoc, om2), tolFor(om2.k));
+    if (sameShare(alt) > sameShare(res)) { res = alt; res.aligned = "outline"; }
+  }
+  buildComparePaths(res);
+  const ar = (s) => s.W / s.H;
+  res.aspectWarn = Math.abs(ar(sNew) - ar(sOld)) > 0.01;
+  cmp.res = res; cmp.doc = state.doc; cmp.ri = -1; cmp.busy = false;
+  updateCompareUI();
+  render();
+}
+function focusRegion(i) {
+  const res = cmp.res; if (!res || !res.regions.length) return;
+  cmp.ri = (i + res.regions.length) % res.regions.length;
+  const [x0, y0, x1, y1] = res.regions[cmp.ri];
+  const minSpan = Math.max(res.N.head.page[0], res.N.head.page[1]) / 40;
+  const w = Math.max(x1 - x0, minSpan) * 1.6, h = Math.max(y1 - y0, minSpan) * 1.6, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const v = state.view;
+  v.s = Math.max(state.fitS, Math.min(maxScale(), FOCUS_PX_PER_MM / MM, state.cssW / w, state.cssH / h));
+  v.tx = state.cssW / 2 - cx * v.s; v.ty = state.cssH / 2 - cy * v.s;
+  requestRender(false);
+  updateCompareUI();
+}
+function updateCompareUI(msg) {
+  const res = cmp.res;
+  $("cmpBar").hidden = !cmp.on;
+  $("cmpBtn").setAttribute("aria-pressed", String(cmp.on));
+  if (!cmp.on) return;
+  $("cmpOld").textContent = cmp.oldName.replace(/\.sen$/i, "");
+  const note = !res ? "" : !res.regions.length ? "違いは見つかりませんでした。"
+    : res.aligned === "outline" ? "用紙サイズや配置が違うため、図面の外形で位置を合わせて比べています。" : "";
+  $("cmpMsg").hidden = !(msg || note);
+  $("cmpMsg").textContent = msg || note;
+  $("cmpAddN").textContent = res ? res.nAdd.toLocaleString() : "—";
+  $("cmpDelN").textContent = res ? res.nDel.toLocaleString() : "—";
+  const n = res ? res.regions.length : 0;
+  $("cmpNav").hidden = !n;
+  $("cmpPos").textContent = n ? `変更箇所 ${cmp.ri >= 0 ? cmp.ri + 1 : "–"} / ${n}` : "";
+  for (const b of document.querySelectorAll("#cmpBar [data-show]")) b.setAttribute("aria-pressed", String(cmp.show[b.dataset.show]));
+}
+async function startCompare(entry) {
+  try {
+    const u8 = entry.bytes || new Uint8Array(await entry.file.arrayBuffer());
+    const file = await readSen(u8, entry.name, entry.password);
+    if (!file) return;
+    cmp.old = file; cmp.oldName = entry.name; cmp.on = true; cmp.show = { add: true, del: true, same: true };
+    $("cmpPick").hidden = true;
+    setRecMode(false);
+    await runCompare();
+    if (cmp.res && cmp.res.regions.length) focusRegion(0); else { fitView(); requestRender(false); }
+    toast(cmp.res ? `比較しました：追加 ${cmp.res.nAdd.toLocaleString()}・削除 ${cmp.res.nDel.toLocaleString()}（${fmtMs(cmp.res.ms)}）` : "比較できませんでした。");
+  } catch (e) {
+    toast(e instanceof UserError ? e.message : "旧版を読み込めませんでした。", true); console.error(e);
+  }
+}
+function endCompare() {
+  cmp.on = false; cmp.old = null; cmp.res = null; cmp.doc = null;
+  updateCompareUI(); renderOverlay(); render();
+}
+function openComparePicker() {
+  if (cmp.on) { endCompare(); return; }
+  if (!state.file || state.file.info.isSample) { toast("比較する図面（新しい版）を先に開いてください。", true); return; }
+  const key = drawingKey((state.file.meta && state.file.meta.src) || state.file.info.name);
+  const list = $("cmpList"); list.replaceChildren();
+  const cands = state.set.map((it, i) => ({ it, i })).filter(({ i }) => i !== state.setIdx);
+  cands.sort((a, b) => (drawingKey(b.it.name) === key) - (drawingKey(a.it.name) === key));
+  for (const { it } of cands) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.textContent = it.name.replace(/\.sen$/i, "");
+    if (drawingKey(it.name) === key) { const s = document.createElement("span"); s.className = "badge"; s.textContent = "同じ図名"; b.append(s); }
+    b.onclick = () => startCompare(it);
+    li.append(b); list.append(li);
+  }
+  $("cmpNone").hidden = cands.length > 0;
+  $("cmpPick").hidden = false;
+}
+
+/* wiring */
+$("cmpBtn").onclick = openComparePicker;
+$("cmpPickClose").onclick = () => { $("cmpPick").hidden = true; };
+$("cmpFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) startCompare({ name: f.name, file: f }); };
+$("cmpEnd").onclick = endCompare;
+$("cmpPrev").onclick = () => focusRegion(cmp.ri - 1);
+$("cmpNext").onclick = () => focusRegion(cmp.ri + 1);
+for (const b of document.querySelectorAll("#cmpBar [data-show]")) b.onclick = () => { cmp.show[b.dataset.show] = !cmp.show[b.dataset.show]; updateCompareUI(); requestRender(false); };
+
+/* opened inside the converter app: it hands over converted files */
+const EMBED = window.SEN_EMBED === true || new URLSearchParams(location.search).has("embed");
+if (EMBED) { document.documentElement.dataset.embed = "1"; rec.show = false; }   // the converter's preview: drawing only
+window.addEventListener("message", async (e) => {
+  if (e.source !== window.parent || !e.data) return;
+  if (e.data.type === "sen-crop-start") { startCrop(); return; }
+  if (e.data.type === "sen-open-list") {
+    state.userOpened = true;
+    await openSet(e.data.items.map((it) => ({ name: it.name, bytes: new Uint8Array(it.bytes), password: it.password })), e.data.index || 0);
+    return;
+  }
+  if (e.data.type !== "sen-open") return;
+  state.userOpened = true;
+  try {
+    const ok = await openBytes(new Uint8Array(e.data.bytes), e.data.name, false, e.data.password);
+    if (ok) toast(`開きました（${fmtMs(state.doc.timing.total)}）`);
+  } catch (err) {
+    toast(err instanceof UserError ? err.message : "開けませんでした。", true); console.error(err);
+  }
+});
+/* installed as an app (Windows): double-clicking a .sen file opens it here */
+if ("launchQueue" in window) {
+  window.launchQueue.setConsumer(async (params) => {
+    if (params.files && params.files.length) openFiles(await Promise.all(params.files.map((h) => h.getFile())));
+  });
+}
+
+(async () => {
+  resize();
+  let t0 = 0.5;
+  try { const v = parseFloat(localStorage.getItem("sen.baseT")); if (v >= 0 && v <= 1) t0 = v; } catch (e) { /* none */ }
+  setBase(t0, false);
+  if (!EMBED) getDownloads();                      // warm up the artifact host check
+  if (!state.userOpened) try { await openBytes(b64ToBytes(SAMPLE_B64), SAMPLE_NAME, true); }
+  catch (e) { toast(e instanceof UserError ? e.message : "サンプルを開けませんでした。", true); console.error(e); }
+})();
+</script>
+
+<script>if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});</script><script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[data-go]");if(a)try{localStorage.setItem("sen.home",a.dataset.go)}catch(x){}});</script>
+</body>
+</html>

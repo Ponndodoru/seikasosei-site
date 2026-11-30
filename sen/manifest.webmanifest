@@ -1,0 +1,39 @@
+{
+  "name": "SEN 図面コンバーター",
+  "short_name": "SEN",
+  "description": "CAD の PDF 図面を軽い .sen に変換し、表示します。図面は端末の外に出ません。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e3e7ed",
+  "theme_color": "#1c5daa",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./viewer.html",
+      "accept": {
+        "application/x-sen": [
+          ".sen"
+        ]
+      }
+    }
+  ]
+}

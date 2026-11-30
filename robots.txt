@@ -1,0 +1,3 @@
+User-agent: *
+# SEN (試作版): 正式公開まで検索エンジンに登録しない
+Disallow: /sen/
